@@ -33,21 +33,7 @@ class BlockOverlayActivity : AppCompatActivity() {
             override fun handleOnBackPressed() { /* szándékosan semmi */ }
         })
 
-        val pkg = intent.getStringExtra(EXTRA_BLOCKED_PACKAGE) ?: ""
-        val pm = packageManager
-
-        val label = try {
-            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-        } catch (e: Exception) {
-            pkg
-        }
-        try {
-            // A gyári app ikon háttér és keret nélkül; ha az előtér szinte csak fehér (pl. Facebook), a teljes gyári ikon.
-            binding.imageBlockedApp.setImageDrawable(iconWithoutBackground(pm.getApplicationIcon(pkg)))
-        } catch (e: Exception) {
-            binding.imageBlockedApp.visibility = View.GONE
-        }
-        binding.textBlockedApp.text = getString(R.string.blocked_message, article(label), label, currentWindowText())
+        showBlockedApp(intent)
 
         binding.buttonMenu.setOnClickListener { v -> InfoMenu.show(this, v) }
 
@@ -63,6 +49,32 @@ class BlockOverlayActivity : AppCompatActivity() {
             startActivity(homeIntent)
             finish()
         }
+    }
+
+    // A képernyő singleTask: ha már nyitva van, egy újabb tiltott app indításakor ide jön az új kérés,
+    // ezért az ikont és a nevet is frissíteni kell (különben a korábbi app látszana).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showBlockedApp(intent)
+    }
+
+    private fun showBlockedApp(intent: Intent) {
+        val pkg = intent.getStringExtra(EXTRA_BLOCKED_PACKAGE) ?: ""
+        val pm = packageManager
+        val label = try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            pkg
+        }
+        try {
+            // A gyári app ikon háttér és keret nélkül; ha az előtér szinte csak fehér (pl. Facebook), a teljes gyári ikon.
+            binding.imageBlockedApp.setImageDrawable(iconWithoutBackground(pm.getApplicationIcon(pkg)))
+            binding.imageBlockedApp.visibility = View.VISIBLE
+        } catch (e: Exception) {
+            binding.imageBlockedApp.visibility = View.GONE
+        }
+        binding.textBlockedApp.text = getString(R.string.blocked_message, article(label), label, currentWindowText())
     }
 
     override fun onResume() {
