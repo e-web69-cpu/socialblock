@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
             android.app.AlertDialog.Builder(this).setTitle("Hibajelentés (küldd el a fejlesztőnek)")
                 .setMessage(trace).setPositiveButton("OK", null).show()
         }
+        HeartbeatWorker.schedule(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         EdgeToEdge.apply(this)

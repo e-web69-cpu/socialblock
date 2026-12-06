@@ -26,6 +26,10 @@ date_default_timezone_set('Europe/Budapest');
 const MAX_WINDOW_MIN = 23 * 60;
 const PAIR_TTL = 600;
 const REG_PER_IP_DAY = 10;
+// v1.13.1: ha a telefon ennyi ideig nem jelentkezik (pl. törölték az appot), a gép felengedi a tiltást
+const PHONE_STALE = 24 * 3600;
+// ... és ennyi idő után a fiók minden adatával együtt törlődik
+const ACCOUNT_TTL = 30 * 86400;
 // v1.13: egyértelmű karakterek – nincs benne 0/O/Q, 1/I/L, 2/Z, 5/S, 6/G, 8/B, U/V
 const PAIR_ALPHA = 'ACDEFHJKMNPRTWXY3479';
 
@@ -46,7 +50,20 @@ function auth(string $DATA, array $roles): array {
     if (!$rec || !in_array($rec['role'] ?? '', $roles, true)) out(401, ['error' => 'bad key']);
     $acct = rjson("$DATA/accounts/" . $rec['acct'] . '.json');
     if (!$acct) out(401, ['error' => 'no account']);
+    // v1.13.1: a telefon (master) minden hívása életjel
+    if (($rec['role'] ?? '') === 'master' && (time() - (int)($acct['seen'] ?? 0)) > 300) {
+        $acct['seen'] = time(); wjson("$DATA/accounts/{$acct['id']}.json", $acct);
+    }
     return [$rec, $acct];
+}
+
+/** Utolsó telefonos jelentkezés (régi fiókoknál a létrehozás/utolsó módosítás). */
+function seenAt(array $a): int { return max((int)($a['seen'] ?? 0), (int)($a['updated'] ?? 0), (int)($a['created'] ?? 0)); }
+
+function deleteAccount(string $DATA, string $id): void {
+    foreach (glob("$DATA/keys/*.json") ?: [] as $f) { $x = rjson($f); if (($x['acct'] ?? '') === $id) @unlink($f); }
+    foreach (glob("$DATA/pair/*.json") ?: [] as $f) { $x = rjson($f); if (($x['acct'] ?? '') === $id) @unlink($f); }
+    @unlink("$DATA/accounts/$id.json");
 }
 
 function hm(string $s): ?int { return preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $s, $m) ? ((int)$m[1]) * 60 + (int)$m[2] : null; }
@@ -97,6 +114,11 @@ function onlyTightens(array $old, array $new): bool {
 $r = $_GET['r'] ?? '';
 $m = $_SERVER['REQUEST_METHOD'];
 
+// v1.13.1: 30 napja nem jelentkező fiókok törlése (ritkán fut)
+if (random_int(1, 50) === 1) {
+    foreach (glob("$DATA/accounts/*.json") ?: [] as $f) { $x = rjson($f); if ($x && (time() - seenAt($x)) > ACCOUNT_TTL) deleteAccount($DATA, (string)$x['id']); }
+}
+
 if ($r === 'register' && $m === 'POST') {
     $ipf = "$DATA/rl/" . hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . date('Y-m-d')) . '.json';
     $rl = rjson($ipf) ?? ['n' => 0];
@@ -104,7 +126,7 @@ if ($r === 'register' && $m === 'POST') {
     $rl['n']++; wjson($ipf, $rl);
     $id = bin2hex(random_bytes(8));
     $master = newkey();
-    wjson("$DATA/accounts/$id.json", ['id' => $id, 'created' => time(), 'updated' => 0,
+    wjson("$DATA/accounts/$id.json", ['id' => $id, 'created' => time(), 'updated' => 0, 'seen' => time(),
         'rules' => ['enabled' => false, 'windows' => [], 'apps' => [], 'sites' => []]]);
     wjson("$DATA/keys/" . khash($master) . '.json', ['acct' => $id, 'role' => 'master']);
     out(200, ['account' => $id, 'master' => $master]);
@@ -122,7 +144,9 @@ if ($r === 'rules' && $m === 'POST') {
 
 if ($r === 'state' && $m === 'GET') {
     [$k, $a] = auth($DATA, ['master', 'read']);
-    out(200, ['server_time' => date('c'), 'rules' => $a['rules'], 'blocking_window_now' => blockingNow($a['rules']),
+    $phoneActive = (time() - seenAt($a)) <= PHONE_STALE;
+    out(200, ['server_time' => date('c'), 'rules' => $a['rules'], 'blocking_window_now' => $phoneActive && blockingNow($a['rules']),
+        'phone_active' => $phoneActive, 'phone_seen' => seenAt($a),
         'unlocked' => false, 'unlocked_until' => null, 'updated' => $a['updated']]);
 }
 
@@ -183,9 +207,7 @@ if ($r === 'win' && $m === 'GET') {
 
 if ($r === 'delete' && $m === 'POST') {
     [$k, $a] = auth($DATA, ['master']);
-    foreach (glob("$DATA/keys/*.json") ?: [] as $f) { $x = rjson($f); if (($x['acct'] ?? '') === $a['id']) @unlink($f); }
-    foreach (glob("$DATA/pair/*.json") ?: [] as $f) { $x = rjson($f); if (($x['acct'] ?? '') === $a['id']) @unlink($f); }
-    @unlink("$DATA/accounts/{$a['id']}.json");
+    deleteAccount($DATA, $a['id']);
     out(200, ['ok' => true]);
 }
 

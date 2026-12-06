@@ -36,9 +36,21 @@ try {
   $st = Invoke-RestMethod -Uri ($ep + '?r=state') -Headers @{ 'X-Key' = (Get-Key) } -TimeoutSec 15
   $st | ConvertTo-Json -Depth 10 | Set-Content -Path $stateFile -Encoding UTF8
 } catch {
-  # Hiba/offline: az utolsó ismert állapottal dolgozunk tovább (nem lazítunk).
-  if (Test-Path $stateFile) { $st = Get-Content $stateFile -Raw | ConvertFrom-Json } else { exit 0 }
+  $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+  if ($code -eq 401) {
+    # v1.13.1: a fiók törölve (az appot törölték vagy kikapcsolták a szinkront) -> nincs több tiltás.
+    $st = $null; Remove-Item $stateFile -ErrorAction SilentlyContinue
+  } elseif (Test-Path $stateFile) {
+    # Hiba/offline: az utolsó ismert állapottal dolgozunk tovább (nem lazítunk).
+    $st = Get-Content $stateFile -Raw | ConvertFrom-Json
+  } else { $st = $null }
 }
+# v1.13.1: ha a telefon 24 órája nem jelentkezett (pl. törölték az appot), a gép felengedi a tiltást.
+if ($st -and $st.phone_seen) {
+  $nowEpoch0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  if (($nowEpoch0 - [long]$st.phone_seen) -gt 86400) { $st = $null }
+}
+if ($st -and ($st.phone_active -eq $false)) { $st = $null }
 
 $blocking = $false; $sites = @(); $apps = @()
 if ($st -and $st.rules -and $st.rules.enabled) {

@@ -27,7 +27,7 @@ object SyncManager {
     private const val K_TRY_AT = "last_try_at"
     private const val K_ERR = "last_err"
     private const val RETRY_MS = 5 * 60_000L
-    private const val REFRESH_MS = 30 * 60_000L
+    private const val REFRESH_MS = 3 * 60 * 60_000L // v1.13.1: életjel legalább 3 óránként
     private const val MIN_GAP_MS = 2_000L
 
     @Volatile private var busy = false
@@ -84,6 +84,13 @@ object SyncManager {
 
     /** v1.13: a gépen megnyitható link, amely a kóddal kitöltött Windows-telepítőt tölti le (a kódot nem használja fel). */
     fun installerLink(code: String): String = "$BASE_V2?r=win&c=$code"
+
+    /** v1.13.1: tiltási időn kívül a védelem kikapcsolásakor (az app törlése előtt) a fiók azonnal törlődik a szerverről. */
+    fun deleteAccountBlocking(ctx: Context) {
+        val key = p(ctx).getString(K_KEY, null)
+        if (key.isNullOrBlank() || !isV2(ctx)) return
+        try { if (post("$BASE_V2?r=delete", key, "{}").first == 200) clearKey(ctx.applicationContext) } catch (_: Exception) {}
+    }
 
     /** Fiók törlése a szerverről (v2), majd helyi kikapcsolás. */
     fun deleteAccountAsync(ctx: Context, done: (Boolean) -> Unit) {

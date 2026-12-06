@@ -7,10 +7,19 @@ import android.view.accessibility.AccessibilityEvent
 class BlockAccessibilityService : AccessibilityService() {
 
     private var lastBlockedPackage: String? = null
+    private var lastSyncCheck = 0L
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        HeartbeatWorker.schedule(this)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        // v1.13.1: életjel/szinkron legfeljebb 10 percenként ellenőrizve (a SyncManager maga dönti el, kell-e küldeni)
+        val now = System.currentTimeMillis()
+        if (now - lastSyncCheck > 10 * 60_000L) { lastSyncCheck = now; SyncManager.syncIfNeeded(this) }
 
         if (!ScheduleManager.isSimpleBlockingEnabled(this)) {
             lastBlockedPackage = null
