@@ -27,7 +27,12 @@ object InfoMenu {
         popup.menu.add(0, items.size, items.size, R.string.sync_menu_title)
         popup.menu.add(0, items.size + 1, items.size + 1, R.string.sites_menu_title)
         popup.menu.add(0, items.size + 2, items.size + 2, R.string.pc_menu_title)
+        popup.menu.add(0, items.size + 3, items.size + 3, R.string.website_menu_title)
         popup.setOnMenuItemClickListener { item ->
+            if (item.itemId == items.size + 3) {
+                try { activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(WEBSITE))) } catch (_: Exception) {}
+                return@setOnMenuItemClickListener true
+            }
             if (item.itemId == items.size + 2) { showPcDialog(activity); return@setOnMenuItemClickListener true }
             if (item.itemId == items.size + 1) { showSitesDialog(activity); return@setOnMenuItemClickListener true }
             if (item.itemId == items.size) { showSyncDialog(activity); return@setOnMenuItemClickListener true }
@@ -67,6 +72,7 @@ object InfoMenu {
         }
     }
 
+    private const val WEBSITE = "https://socialock.hu"
     private const val PC_LINK = "https://raw.githubusercontent.com/e-web69-cpu/socialblock/main/dist/SociaLock_windows_modul.zip"
 
     private fun showPcDialog(activity: Activity) {

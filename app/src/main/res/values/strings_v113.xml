@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- v1.13: tilthatatlan appok, egylépéses gép-összekötés, tesztelői leírás -->
 <resources>
+    <string name="website_menu_title">Weboldal: socialock.hu</string>
     <string name="always_available">Mindig elérhető (nem tiltható)</string>
 
     <string name="pc_connect">Gép összekötése</string>
@@ -28,6 +29,7 @@
 <h3>4. Hibajelentés</h3>
 <p>Írd meg: a telefonod márkáját és típusát, az Android-verziót, mit csináltál, mi történt, és mit vártál. Egy képernyőkép sokat segít. Ha az app összeomlik, következő indításkor hibajelentést mutat: azt másold be.<br>
 Küldd ide: <b>info@socialock.hu</b>, vagy válaszolj a tesztelői meghívóra.</p>
+<p>Weboldal: <b>socialock.hu</b></p>
 <p>Az app <b>nem</b> olvassa az üzeneteidet és a képernyő tartalmát. Részletek a menü Adatvédelmi és Kisegítő lehetőség pontjában.</p>
 ]]></string>
 </resources>
