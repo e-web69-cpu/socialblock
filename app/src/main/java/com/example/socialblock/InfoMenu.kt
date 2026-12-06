@@ -17,7 +17,8 @@ object InfoMenu {
         R.string.info_howto_title to R.string.info_howto_body,
         if (ScheduleManager.UNLOCK_ENABLED) R.string.info_protocol_title to R.string.info_protocol_body else null,
         R.string.info_privacy_title to R.string.info_privacy_body,
-        R.string.info_a11y_title to R.string.info_a11y_body
+        R.string.info_a11y_title to R.string.info_a11y_body,
+        R.string.info_tester_title to R.string.info_tester_body
     )
 
     fun show(activity: Activity, anchor: View) {
@@ -103,34 +104,67 @@ object InfoMenu {
         pcDialog.show(); showKeyboard(pcDialog, input)
     }
 
-    /** v1.10: saját fiók esetén nincs hosszú kulcs – a Windows-telepítő egy rövid, 10 percig érvényes párosítókódot kér. */
+    /**
+     * v1.13: egylépéses párosítás. A „Gép összekötése” gomb linket küld; a gépen megnyitva olyan telepítő
+     * töltődik le, amelybe a kód már bele van írva. A „Csak kód” a régi, begépeléses út (weboldalas letöltéshez).
+     */
     private fun showPcDialogV2(activity: Activity) {
         val pad = (20 * activity.resources.displayMetrics.density).toInt()
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
-        box.addView(TextView(activity).apply { setText(R.string.pc_steps_v2) })
+        box.addView(TextView(activity).apply { setText(R.string.pc_steps_v3) })
         AlertDialog.Builder(activity)
             .setTitle(R.string.pc_menu_title)
             .setView(android.widget.ScrollView(activity).apply { addView(box) })
-            .setPositiveButton(R.string.pc_get_code) { _, _ ->
+            .setPositiveButton(R.string.pc_connect) { _, _ ->
                 SyncManager.requestPairCode(activity) { code ->
                     if (code == null) {
                         android.widget.Toast.makeText(activity, R.string.pc_code_failed, android.widget.Toast.LENGTH_LONG).show()
                     } else {
-                        val shown = code.substring(0, 4) + "-" + code.substring(4)
-                        AlertDialog.Builder(activity)
-                            .setTitle(R.string.pc_code_title)
-                            .setMessage(activity.getString(R.string.pc_code_message, shown))
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()
+                        val link = SyncManager.installerLink(code)
+                        activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, activity.getString(R.string.pc_link_subject))
+                            putExtra(Intent.EXTRA_TEXT, activity.getString(R.string.pc_link_text, link))
+                        }, activity.getString(R.string.pc_connect)))
                     }
                 }
             }
+            .setNeutralButton(R.string.pc_code_only) { _, _ ->
+                SyncManager.requestPairCode(activity) { code ->
+                    if (code == null) {
+                        android.widget.Toast.makeText(activity, R.string.pc_code_failed, android.widget.Toast.LENGTH_LONG).show()
+                    } else showCode(activity, code)
+                }
+            }
+            .setNegativeButton(R.string.sync_cancel, null)
+            .show()
+    }
+
+    /** A kód nagy, fix szélességű betűkkel, 4+4 tagolással – könnyen olvasható és begépelhető. */
+    private fun showCode(activity: Activity, code: String) {
+        val pad = (20 * activity.resources.displayMetrics.density).toInt()
+        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, 0) }
+        box.addView(TextView(activity).apply {
+            text = code.substring(0, 4) + " " + code.substring(4)
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = 34f
+            letterSpacing = 0.12f
+            gravity = android.view.Gravity.CENTER
+            setTextIsSelectable(true)
+        })
+        box.addView(TextView(activity).apply {
+            setText(R.string.pc_code_message_v3)
+            setPadding(0, pad / 2, 0, 0)
+        })
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.pc_code_title)
+            .setView(box)
+            .setPositiveButton(android.R.string.ok, null)
             .setNeutralButton(R.string.pc_share_link) { _, _ ->
                 activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"; putExtra(Intent.EXTRA_TEXT, PC_LINK)
                 }, activity.getString(R.string.pc_share_link)))
             }
-            .setNegativeButton(R.string.sync_cancel, null)
             .show()
     }
 

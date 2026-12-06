@@ -42,7 +42,8 @@ Ha minden engedély megvan, a jogosultság-kártya eltűnik.</p>
 <h3>Tiltás</h3>
 <p>• Az idősáv kötelező, 1 perctől legfeljebb 23 óráig tarthat.<br>
 • Ha az idősávban megnyitsz egy tiltott appot, a SociaLock blokkoló képernyője jön fel helyette.<br>
-• Tiltás közben a beállításokat csak szigorítani lehet; lazítani csak az idősávon kívül.</p>
+• Tiltás közben a beállításokat csak szigorítani lehet; lazítani csak az idősávon kívül.<br>
+• A telefon (hívás, segélyhívás), a banki és a térképes appok soha nem tilthatók, így vészhelyzetben is elérhetők.</p>
 <h3>Feloldás</h3>
 <p>• Ebben a verzióban nincs feloldás: a tiltás az idősáv végéig tart, ki kell várni.</p>
 <h3>Állapot</h3>

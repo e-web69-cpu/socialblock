@@ -82,6 +82,9 @@ object SyncManager {
         }
     }
 
+    /** v1.13: a gépen megnyitható link, amely a kóddal kitöltött Windows-telepítőt tölti le (a kódot nem használja fel). */
+    fun installerLink(code: String): String = "$BASE_V2?r=win&c=$code"
+
     /** Fiók törlése a szerverről (v2), majd helyi kikapcsolás. */
     fun deleteAccountAsync(ctx: Context, done: (Boolean) -> Unit) {
         val key = p(ctx).getString(K_KEY, null)

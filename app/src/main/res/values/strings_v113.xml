@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.13: tilthatatlan appok, egylépéses gép-összekötés, tesztelői leírás -->
+<resources>
+    <string name="always_available">Mindig elérhető (nem tiltható)</string>
+
+    <string name="pc_connect">Gép összekötése</string>
+    <string name="pc_code_only">Csak kód</string>
+    <string name="pc_link_subject">SociaLock – számítógép összekötése</string>
+    <string name="pc_link_text">Nyisd meg ezt a linket a Windows-gépen 10 percen belül: %1$s\n\nNyisd meg a letöltött zip-et, kattints duplán a SociaLock-telepito.bat fájlra, és a rendszergazdai kérdésre válaszolj Igen-nel. Kódot nem kell begépelni.</string>
+    <string name="pc_steps_v3">Így tiltasz a számítógépen is, minden böngészőben:\n\n1. Koppints a „Gép összekötése” gombra, és küldd el magadnak a linket (e-mail, üzenet).\n\n2. A linket 10 percen belül nyisd meg a Windows-gépen. Letöltődik a telepítő, benne a párosítókóddal.\n\n3. Nyisd meg a letöltött zip-et, és kattints duplán a SociaLock-telepito.bat fájlra. Ha a Windows figyelmeztet: További információ → Futtatás mindenképp. A rendszergazdai kérdésre válaszolj Igen-nel.\n\n4. A végén a „Kész.” üzenet jelenik meg. Az idősávot és a listát továbbra is itt, a telefonon kezeled.\n\nHa a modult a weboldalról töltötted le, a „Csak kód” gombbal kérj kódot, és gépeld be.\n\nElőbb kapcsold be a „Szinkron (szerver)” menüben.</string>
+    <string name="pc_code_message_v3">Gépeld be a számítógépes telepítőbe (a szóköz elhagyható). 10 percig érvényes, egyszer használható. A kódban nincsenek összetéveszthető karakterek (például 0 és O, 1 és I).</string>
+
+    <string name="info_tester_title">Tesztelőknek</string>
+    <string name="info_tester_body"><![CDATA[
+<p>Köszönjük, hogy kipróbálod a SociaLockot! Ez egy tesztverzió: hibák előfordulhatnak, és pont ezeket keressük.</p>
+<h3>1. Beállítás (5 perc)</h3>
+<p>• Add meg az összes engedélyt (a jogosultság-kártya eltűnik, ha kész).<br>
+• Akkumulátor: Beállítások → Alkalmazások → SociaLock → Akkumulátor → <b>Nem korlátozott</b>.<br>
+• Válaszd ki, mit tiltson, és állíts be egy idősávot, majd kapcsold be a tiltást.</p>
+<h3>2. Mit érdemes kipróbálni</h3>
+<p>• <b>Gyors próba:</b> állíts be egy olyan sávot, amely pár perc múlva kezdődik, és nyiss meg egy tiltott appot. A blokkoló képernyőnek kell megjelennie.<br>
+• <b>Valós használat:</b> hagyd futni 1–2 hétig a saját esti vagy munkaidős sávodban.<br>
+• <b>Kiskapu-keresés:</b> próbáld megkerülni a tiltást (lazítás a sávban, app kikapcsolása, eltávolítás). Ha sikerül, az nekünk a legértékesebb visszajelzés.<br>
+• <b>Újraindítás:</b> indítsd újra a telefont a sávban, és nézd meg, újra tilt-e.<br>
+• <b>Számítógép (ha van Windowsod):</b> ☰ → Számítógép (Windows) → Gép összekötése.</p>
+<h3>3. Ami mindig elérhető marad</h3>
+<p>A telefon (hívás, segélyhívás), a banki és a térképes appok nem tilthatók, a listában szürkén látszanak. Ha egy fontos appod (pl. bankod) mégis tiltható, szólj.</p>
+<h3>4. Hibajelentés</h3>
+<p>Írd meg: a telefonod márkáját és típusát, az Android-verziót, mit csináltál, mi történt, és mit vártál. Egy képernyőkép sokat segít. Ha az app összeomlik, következő indításkor hibajelentést mutat: azt másold be.<br>
+Küldd ide: <b>info@socialock.hu</b>, vagy válaszolj a tesztelői meghívóra.</p>
+<p>Az app <b>nem</b> olvassa az üzeneteidet és a képernyő tartalmát. Részletek a menü Adatvédelmi és Kisegítő lehetőség pontjában.</p>
+]]></string>
+</resources>

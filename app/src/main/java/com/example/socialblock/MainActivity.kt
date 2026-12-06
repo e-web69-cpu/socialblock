@@ -312,9 +312,16 @@ class MainActivity : AppCompatActivity() {
 
         val curatedApps = CURATED_PACKAGES.filter { it in launchableApps }
         val selected = ScheduleManager.getBlockedPackages(this).toMutableSet()
+        // v1.13: tilthatatlan appok (telefon, segélyhívás, bank, térkép) – a listában szürkék, nem jelölhetők.
+        val protectedApps = launchableApps.filter { NeverBlock.isProtected(this, it) }.toSet()
+        if (selected.any { it in protectedApps } && ScheduleManager.canLoosenProtection(this)) {
+            selected.removeAll(protectedApps)
+            ScheduleManager.setBlockedPackages(this, selected)
+        }
 
         appListAdapter = AppListAdapter(
-            packageManager, launchableApps, curatedApps, selected
+            packageManager, launchableApps, curatedApps, selected,
+            protectedApps, getString(R.string.always_available)
         ) { pkg, checked ->
             if (!checked && !ScheduleManager.canLoosenProtection(this)) {
                 selected.add(pkg)

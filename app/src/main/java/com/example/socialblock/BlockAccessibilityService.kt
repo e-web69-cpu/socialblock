@@ -19,7 +19,8 @@ class BlockAccessibilityService : AccessibilityService() {
 
         // A SocialBlock saját magát soha nem blokkolja.
         val targets = ScheduleManager.getBlockedPackages(this) - packageName
-        if (pkg !in targets) {
+        // v1.13: telefon, segélyhívás, banki és térképes appok soha nem tilthatók.
+        if (pkg !in targets || NeverBlock.isProtected(this, pkg)) {
             lastBlockedPackage = null
             return
         }

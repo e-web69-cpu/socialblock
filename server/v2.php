@@ -15,6 +15,7 @@
  *   GET  ?r=state   X-Key: master|read → {server_time, rules, blocking_window_now, unlocked:false}
  *   POST ?r=pair    X-Key: master     → {code, expires_in}         (8 karakter, 10 perc, egyszer használható)
  *   POST ?r=claim   body {code}       → {read}                     (eszközönként új olvasókulcs)
+ *   GET  ?r=win&c=CODE                → zip: egyfájlos Windows-telepítő a kóddal (a kódot NEM használja fel)
  *   POST ?r=delete  X-Key: master     → fiók és összes kulcsa törölve
  */
 declare(strict_types=1);
@@ -25,6 +26,8 @@ date_default_timezone_set('Europe/Budapest');
 const MAX_WINDOW_MIN = 23 * 60;
 const PAIR_TTL = 600;
 const REG_PER_IP_DAY = 10;
+// v1.13: egyértelmű karakterek – nincs benne 0/O/Q, 1/I/L, 2/Z, 5/S, 6/G, 8/B, U/V
+const PAIR_ALPHA = 'ACDEFHJKMNPRTWXY3479';
 
 $DATA = dirname(__DIR__) . '/socialock-private/v2';
 foreach (['accounts', 'keys', 'pair', 'rl'] as $d) { if (!is_dir("$DATA/$d")) @mkdir("$DATA/$d", 0700, true); }
@@ -125,7 +128,7 @@ if ($r === 'state' && $m === 'GET') {
 
 if ($r === 'pair' && $m === 'POST') {
     [$k, $a] = auth($DATA, ['master']);
-    $alpha = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $alpha = PAIR_ALPHA;
     $code = ''; for ($i = 0; $i < 8; $i++) $code .= $alpha[random_int(0, strlen($alpha) - 1)];
     wjson("$DATA/pair/$code.json", ['acct' => $a['id'], 'exp' => time() + PAIR_TTL]);
     out(200, ['code' => $code, 'expires_in' => PAIR_TTL]);
@@ -141,6 +144,40 @@ if ($r === 'claim' && $m === 'POST') {
     $read = newkey();
     wjson("$DATA/keys/" . khash($read) . '.json', ['acct' => $p['acct'], 'role' => 'read']);
     out(200, ['read' => $read]);
+}
+
+/** Egyetlen fájlt tartalmazó, tömörítetlen zip (ZipArchive nélkül). */
+function zip1(string $name, string $data): string {
+    $crc = crc32($data); $len = strlen($data); $nl = strlen($name);
+    $t = getdate(); $dt = (($t['hours'] << 11) | ($t['minutes'] << 5) | intdiv($t['seconds'], 2));
+    $dd = ((($t['year'] - 1980) << 9) | ($t['mon'] << 5) | $t['mday']);
+    $local = pack('VvvvvvVVVvv', 0x04034b50, 20, 0x0800, 0, $dt, $dd, $crc, $len, $len, $nl, 0) . $name;
+    $central = pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0x0800, 0, $dt, $dd, $crc, $len, $len, $nl, 0, 0, 0, 0, 0, 0) . $name;
+    $end = pack('VvvvvVVv', 0x06054b50, 0, 0, 1, 1, strlen($central), strlen($local) + $len, 0);
+    return $local . $data . $central . $end;
+}
+
+if ($r === 'win' && $m === 'GET') {
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['c'] ?? '')));
+    $p = strlen($code) === 8 ? rjson("$DATA/pair/$code.json") : null;
+    if (!$p || $p['exp'] < time()) {
+        header('Content-Type: text/html; charset=utf-8');
+        http_response_code(404);
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SociaLock</title>'
+            . '<body style="font-family:sans-serif;max-width:560px;margin:40px auto;padding:0 16px">'
+            . '<h2>A link lejárt vagy már nem érvényes</h2><p>A link 10 percig érvényes. A telefonos SociaLock appban kérj újat: '
+            . '☰ → Számítógép (Windows) → Gép összekötése.</p></body>';
+        exit;
+    }
+    $tpl = @file_get_contents(__DIR__ . '/SociaLock-telepito.tpl');
+    if ($tpl === false) out(500, ['error' => 'installer missing']);
+    $bat = str_replace('@@PAIRCODE@@', $code, $tpl);
+    $zip = zip1('SociaLock-telepito.bat', $bat);
+    header('Content-Type: application/zip');
+    header('Content-Disposition: attachment; filename="SociaLock-telepito.zip"');
+    header('Content-Length: ' . strlen($zip));
+    echo $zip;
+    exit;
 }
 
 if ($r === 'delete' && $m === 'POST') {

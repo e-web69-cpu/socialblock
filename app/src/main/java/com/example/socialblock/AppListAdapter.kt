@@ -9,69 +9,73 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class AppListAdapter(
-      private val pm: PackageManager,
-      private val allPackages: List<String>,
-      private val curatedPackages: List<String>,
-      private val selectedPackages: MutableSet<String>,
-      private val onToggle: (String, Boolean) -> Unit
-  ) : RecyclerView.Adapter<AppListAdapter.ViewHolder>() {
+    private val pm: PackageManager,
+    private val allPackages: List<String>,
+    private val curatedPackages: List<String>,
+    private val selectedPackages: MutableSet<String>,
+    /** v1.13: tilthatatlan appok (telefon, segélyhívás, bank, térkép) – nem jelölhetők be. */
+    private val protectedPackages: Set<String>,
+    private val alwaysAvailableLabel: String,
+    private val onToggle: (String, Boolean) -> Unit
+) : RecyclerView.Adapter<AppListAdapter.ViewHolder>() {
 
-      // Üres keresésnél: a kiemelt appok + minden már tiltott app (a kereséssel hozzáadottak is), betűrendben.
-      private fun defaultList(): List<String> =
-            sortSelectedFirst((curatedPackages + allPackages.filter { it in selectedPackages }).distinct())
+    // Üres keresésnél: a kiemelt appok + minden már tiltott app (a kereséssel hozzáadottak is), betűrendben.
+    private fun defaultList(): List<String> =
+        sortSelectedFirst((curatedPackages + allPackages.filter { it in selectedPackages }).distinct())
 
-      // Sorrend: előbb a tiltott (bejelölt) appok A→Z, utána a többi A→Z.
-      private fun sortSelectedFirst(list: List<String>): List<String> =
-            list.sortedWith(compareBy<String>({ it !in selectedPackages }, { labelFor(it).lowercase() }))
+    // Sorrend: előbb a tiltott (bejelölt) appok A→Z, utána a többi A→Z, a tilthatatlanok a végén.
+    private fun sortSelectedFirst(list: List<String>): List<String> =
+        list.sortedWith(compareBy<String>({ it in protectedPackages }, { it !in selectedPackages }, { labelFor(it).lowercase() }))
 
-      private var visiblePackages: List<String> = emptyList()
-      private val labelCache = mutableMapOf<String, String>()
+    private var visiblePackages: List<String> = emptyList()
+    private val labelCache = mutableMapOf<String, String>()
 
-          private fun labelFor(pkg: String): String = labelCache.getOrPut(pkg) {
-                    val appInfo = try { pm.getApplicationInfo(pkg, 0) } catch (e: Exception) { null }
-                            (appInfo?.let { pm.getApplicationLabel(it) } ?: pkg).toString()
-          }
+    private fun labelFor(pkg: String): String = labelCache.getOrPut(pkg) {
+        val appInfo = try { pm.getApplicationInfo(pkg, 0) } catch (e: Exception) { null }
+        (appInfo?.let { pm.getApplicationLabel(it) } ?: pkg).toString()
+    }
 
-              fun filter(query: String) {
-                        visiblePackages = if (query.isBlank()) {
-                                      defaultList()
-                        } else {
-                                      sortSelectedFirst(allPackages.filter {
-                                                        labelFor(it).contains(query, ignoreCase = true) ||
-                                                            it.contains(query, ignoreCase = true)
-                                      })
-                        }
-                                notifyDataSetChanged()
-              }
+    fun filter(query: String) {
+        visiblePackages = if (query.isBlank()) {
+            defaultList()
+        } else {
+            sortSelectedFirst(allPackages.filter {
+                labelFor(it).contains(query, ignoreCase = true) || it.contains(query, ignoreCase = true)
+            })
+        }
+        notifyDataSetChanged()
+    }
 
-              init { visiblePackages = defaultList() }
+    init { visiblePackages = defaultList() }
 
-                  class ViewHolder(view: android.view.View) : RecyclerView.ViewHolder(view) {
-                            val icon: ImageView = view.findViewById(R.id.itemIcon)
-                                    val name: TextView = view.findViewById(R.id.itemName)
-                                            val checkbox: CheckBox = view.findViewById(R.id.itemCheckbox)
-                  }
+    class ViewHolder(view: android.view.View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.itemIcon)
+        val name: TextView = view.findViewById(R.id.itemName)
+        val checkbox: CheckBox = view.findViewById(R.id.itemCheckbox)
+    }
 
-                      override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-                                val view = LayoutInflater.from(parent.context)
-                                            .inflate(R.layout.item_app, parent, false)
-                                                    return ViewHolder(view)
-                      }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
+        return ViewHolder(view)
+    }
 
-                          override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-                                    val pkg = visiblePackages[position]
-                                    holder.name.text = labelFor(pkg)
-                                            try {
-                                                          holder.icon.setImageDrawable(pm.getApplicationIcon(pkg))
-                                            } catch (e: Exception) { /* ignore */ }
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val pkg = visiblePackages[position]
+        val locked = pkg in protectedPackages
+        holder.name.text = if (locked) labelFor(pkg) + "\n" + alwaysAvailableLabel else labelFor(pkg)
+        try { holder.icon.setImageDrawable(pm.getApplicationIcon(pkg)) } catch (e: Exception) { /* ignore */ }
 
-                                                    holder.checkbox.setOnCheckedChangeListener(null)
-                                                            holder.checkbox.isChecked = pkg in selectedPackages
-                                    holder.checkbox.setOnCheckedChangeListener { _, isChecked ->
-                                                  if (isChecked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
-                                                              onToggle(pkg, isChecked)
-                                    }
-                          }
+        holder.itemView.alpha = if (locked) 0.5f else 1f
+        holder.checkbox.setOnCheckedChangeListener(null)
+        holder.checkbox.isChecked = !locked && pkg in selectedPackages
+        holder.checkbox.isEnabled = !locked
+        if (!locked) {
+            holder.checkbox.setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked) selectedPackages.add(pkg) else selectedPackages.remove(pkg)
+                onToggle(pkg, isChecked)
+            }
+        }
+    }
 
-                              override fun getItemCount() = visiblePackages.size
+    override fun getItemCount() = visiblePackages.size
 }
