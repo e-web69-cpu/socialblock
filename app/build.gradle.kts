@@ -22,12 +22,6 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        create("release") {
-            storeFile = file("release.keystore")
-            storePassword = "SocialBlock2026!"
-            keyAlias = "socialblock"
-            keyPassword = "SocialBlock2026!"
-        }
     }
 
     buildTypes {
@@ -36,7 +30,7 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            // v1.13: a release AAB aláíratlanul épül; a feltöltőkulcs nincs a repóban, az aláírás külön történik.
         }
     }
 

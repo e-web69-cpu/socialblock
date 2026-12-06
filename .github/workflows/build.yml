@@ -27,9 +27,6 @@ jobs:
       - name: Decode debug keystore
         run: base64 -d debug-keystore.b64 > app/debug.keystore
 
-      - name: Decode release keystore
-        run: base64 -d release-keystore.b64 > app/release.keystore
-
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
@@ -53,6 +50,7 @@ jobs:
         run: |
           mkdir -p /tmp/apkpub
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/apkpub/SociaLock-latest.apk
+          cp app/build/outputs/bundle/release/app-release.aab /tmp/apkpub/SociaLock-release-unsigned.aab
           cd /tmp/apkpub
           git init -q -b apk
           git config user.name "github-actions"
