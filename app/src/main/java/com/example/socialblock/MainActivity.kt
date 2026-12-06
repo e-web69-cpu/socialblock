@@ -51,6 +51,11 @@ class MainActivity : AppCompatActivity() {
         HeartbeatWorker.schedule(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // v1.13.1: a verziófelirat mindig a valódi verzióból jön (ne ragadjon be régi szám)
+        try {
+            val vn = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+            binding.textHeroVersion.text = "v" + vn.removeSuffix("-beta").substringBeforeLast(".") + if (vn.endsWith("-beta")) " BETA" else ""
+        } catch (_: Exception) {}
         EdgeToEdge.apply(this)
 
         styleHero()

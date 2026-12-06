@@ -11,8 +11,8 @@ android {
         applicationId = "hu.socialock.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "1.13.1-beta"
+        versionCode = 36
+        versionName = "1.13.2-beta"
     }
 
     signingConfigs {
