@@ -171,7 +171,8 @@ if ($r === 'win' && $m === 'GET') {
     }
     $tpl = @file_get_contents(__DIR__ . '/SociaLock-telepito.tpl');
     if ($tpl === false) out(500, ['error' => 'installer missing']);
-    $bat = str_replace('@@PAIRCODE@@', $code, $tpl);
+    // A szerkesztő (ISPmanager) LF-re alakíthatja a sablont; a cmd-nek CRLF kell.
+    $bat = str_replace("\n", "\r\n", str_replace("\r\n", "\n", str_replace('@@PAIRCODE@@', $code, $tpl)));
     $zip = zip1('SociaLock-telepito.bat', $bat);
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="SociaLock-telepito.zip"');
