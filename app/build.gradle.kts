@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "hu.eweb.socialock"
+        applicationId = "hu.socialock.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 34
