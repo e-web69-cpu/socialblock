@@ -12,7 +12,7 @@
  * Végpontok (JSON):
  *   POST ?r=register                 → {account, master}           (napi/IP korlát)
  *   POST ?r=rules   X-Key: master     body {enabled, windows[], apps[], sites[]}
- *   GET  ?r=state   X-Key: master|read → {server_time, rules, blocking_window_now, unlocked:false}
+ *   GET  ?r=state   X-Key: master|read → {server_time, rules (nem friss telefonnál enabled:false), blocking_window_now, phone_active, phone_seen, pc_seen, status, window_text}
  *   POST ?r=pair    X-Key: master     → {code, expires_in}         (8 karakter, 10 perc, egyszer használható)
  *   POST ?r=claim   body {code}       → {read}                     (eszközönként új olvasókulcs)
  *   GET  ?r=win&c=CODE                → zip: egyfájlos Windows-telepítő a kóddal (a kódot NEM használja fel)
@@ -26,8 +26,9 @@ date_default_timezone_set('Europe/Budapest');
 const MAX_WINDOW_MIN = 23 * 60;
 const PAIR_TTL = 600;
 const REG_PER_IP_DAY = 10;
-// v1.13.1: ha a telefon ennyi ideig nem jelentkezik (pl. törölték az appot), a gép felengedi a tiltást
-const PHONE_STALE = 24 * 3600;
+// v1.13.3: a telefon az irányadó. A gép csak akkor tilt, ha a telefon az utóbbi PHONE_FRESH másodpercben
+// megerősítette az állapotát, vagy a mostani sáv kezdete előtt / alatt megerősítette (az a sáv a végéig érvényes).
+const PHONE_FRESH = 90 * 60;
 // ... és ennyi idő után a fiók minden adatával együtt törlődik
 const ACCOUNT_TTL = 30 * 86400;
 // v1.13: egyértelmű karakterek – nincs benne 0/O/Q, 1/I/L, 2/Z, 5/S, 6/G, 8/B, U/V
@@ -51,14 +52,59 @@ function auth(string $DATA, array $roles): array {
     $acct = rjson("$DATA/accounts/" . $rec['acct'] . '.json');
     if (!$acct) out(401, ['error' => 'no account']);
     // v1.13.1: a telefon (master) minden hívása életjel
-    if (($rec['role'] ?? '') === 'master' && (time() - (int)($acct['seen'] ?? 0)) > 300) {
+    $GLOBALS['PREV_SEEN'] = seenAt($acct);
+    if (($rec['role'] ?? '') === 'master' && (time() - (int)($acct['seen'] ?? 0)) > 60) {
         $acct['seen'] = time(); wjson("$DATA/accounts/{$acct['id']}.json", $acct);
+    }
+    // v1.13.3: a gép (olvasókulcs) utolsó jelentkezése – a telefon ezt mutatja
+    if (($rec['role'] ?? '') === 'read' && (time() - (int)($acct['pc_seen'] ?? 0)) > 120) {
+        $acct['pc_seen'] = time(); wjson("$DATA/accounts/{$acct['id']}.json", $acct);
     }
     return [$rec, $acct];
 }
 
 /** Utolsó telefonos jelentkezés (régi fiókoknál a létrehozás/utolsó módosítás). */
 function seenAt(array $a): int { return max((int)($a['seen'] ?? 0), (int)($a['updated'] ?? 0), (int)($a['created'] ?? 0)); }
+
+/** v1.13.3: a mostani tiltási sáv kezdete (unix idő), ha épp sávban vagyunk; különben null. */
+function windowStart(array $r, ?int $ts = null): ?int {
+    $ts = $ts ?? time();
+    $dow = (int)date('w', $ts) + 1; $prev = $dow === 1 ? 7 : $dow - 1;
+    $now = (int)date('G', $ts) * 60 + (int)date('i', $ts);
+    $mid = $ts - ($now * 60 + (int)date('s', $ts));
+    foreach ($r['windows'] ?? [] as $w) {
+        $s = hm($w['start']); $e = hm($w['end']);
+        if ($s < $e) { if (in_array($dow, $w['days'], true) && $now >= $s && $now < $e) return $mid + $s * 60; }
+        else {
+            if (in_array($dow, $w['days'], true) && $now >= $s) return $mid + $s * 60;
+            if (in_array($prev, $w['days'], true) && $now < $e) return $mid - 86400 + $s * 60;
+        }
+    }
+    return null;
+}
+
+/** v1.13.3: a telefon friss megerősítése (lásd PHONE_FRESH). */
+function phoneFresh(array $a, ?int $ts = null): bool {
+    $ts = $ts ?? time(); $seen = seenAt($a);
+    if ($ts - $seen <= PHONE_FRESH) return true;
+    if (!empty($a['rules']['enabled'])) { $ws = windowStart($a['rules'], $ts); if ($ws !== null && $seen >= $ws - PHONE_FRESH) return true; }
+    return false;
+}
+
+/** v1.13.3: a gépnek kiadott állapot. Ha a telefon nem friss, a szabály kikapcsolt (a régi Windows-modulok is feloldanak). */
+function effectiveState(array $a): array {
+    $fresh = phoneFresh($a);
+    $rules = $a['rules'];
+    if (!$fresh) $rules['enabled'] = false;
+    $win = $rules['windows'][0] ?? null;
+    $blocking = $fresh && blockingNow($a['rules']);
+    return ['server_time' => date('c'), 'rules' => $rules, 'blocking_window_now' => $blocking,
+        'phone_active' => $fresh, 'phone_seen' => seenAt($a), 'pc_seen' => (int)($a['pc_seen'] ?? 0),
+        'status' => !empty($rules['enabled']) ? 'AKTIV' : 'INAKTIV',
+        'window_text' => $win ? ($win['start'] . '–' . $win['end']) : '',
+        'fresh_minutes' => intdiv(PHONE_FRESH, 60),
+        'unlocked' => false, 'unlocked_until' => null, 'updated' => $a['updated']];
+}
 
 function deleteAccount(string $DATA, string $id): void {
     foreach (glob("$DATA/keys/*.json") ?: [] as $f) { $x = rjson($f); if (($x['acct'] ?? '') === $id) @unlink($f); }
@@ -136,18 +182,18 @@ if ($r === 'rules' && $m === 'POST') {
     [$k, $a] = auth($DATA, ['master']);
     $new = validRules(body());
     if ($new === null) out(400, ['error' => 'invalid rules']);
-    if (blockingNow($a['rules']) && !onlyTightens($a['rules'], $new)) out(409, ['error' => 'locked during blocking window']);
+    // v1.13.3: ha a telefon nem volt friss, a fiók gyakorlatilag inaktív -> lazítható (pl. újratelepítés után)
+    $before = $a; $before['seen'] = $GLOBALS['PREV_SEEN'] ?? 0; $before['updated'] = 0; $before['created'] = 0;
+    if (phoneFresh($before) && blockingNow($a['rules']) && !onlyTightens($a['rules'], $new)) out(409, ['error' => 'locked during blocking window']);
     $a['rules'] = $new; $a['updated'] = time();
+    $a['seen'] = time();
     wjson("$DATA/accounts/{$a['id']}.json", $a);
-    out(200, ['ok' => true]);
+    out(200, ['ok' => true] + effectiveState($a));
 }
 
 if ($r === 'state' && $m === 'GET') {
     [$k, $a] = auth($DATA, ['master', 'read']);
-    $phoneActive = (time() - seenAt($a)) <= PHONE_STALE;
-    out(200, ['server_time' => date('c'), 'rules' => $a['rules'], 'blocking_window_now' => $phoneActive && blockingNow($a['rules']),
-        'phone_active' => $phoneActive, 'phone_seen' => seenAt($a),
-        'unlocked' => false, 'unlocked_until' => null, 'updated' => $a['updated']]);
+    out(200, effectiveState($a));
 }
 
 if ($r === 'pair' && $m === 'POST') {
