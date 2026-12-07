@@ -1,4 +1,4 @@
-# SociaLock Windows-modul – egyfájlos telepítő magja (v0.5).
+﻿# SociaLock Windows-modul – egyfájlos telepítő magja (v0.5).
 # A build_installer.py ezt ágyazza be a SociaLock-telepito.bat végére; a bat rendszergazdaként futtatja.
 # A $env:SL_CODE a bat-ba írt párosítókód (a szerver a letöltéskor tölti ki); ha üres, a telepítő bekéri.
 # A __AGENT_B64__ és __UNINSTALL_B64__ helyére a build a két szkript base64-ét teszi.
@@ -53,8 +53,22 @@ Unregister-ScheduledTask -TaskName 'SociaLock Agent' -Confirm:$false -ErrorActio
 Register-ScheduledTask -TaskName 'SociaLock Agent' -Action $act -Trigger $trg -Principal $prin -Settings $set | Out-Null
 Start-ScheduledTask -TaskName 'SociaLock Agent'
 
+# v0.5: „SociaLock állapot” parancsikon a közös asztalon (ugyanaz az AKTÍV/INAKTÍV jelzés és sáv, mint a telefonon)
+try {
+  $sd = Join-Path $env:ProgramData 'SociaLock-allapot'
+  if (-not (Test-Path $sd)) { New-Item -ItemType Directory -Path $sd -Force | Out-Null }
+  & icacls $sd /grant '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+  $lnk = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'SociaLock állapot.lnk'
+  $sh = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+  $sh.TargetPath = "$env:SystemRoot\System32\cmd.exe"
+  $sh.Arguments = '/c chcp 65001 >nul & type "%ProgramData%\SociaLock-allapot\allapot.txt" & echo. & pause'
+  $sh.IconLocation = "$env:SystemRoot\System32\shell32.dll,47"
+  $sh.Save()
+} catch { }
+
 Write-Host ''
 Write-Host 'Kész. A gép mostantól a telefonod tiltási idősávját követi.' -ForegroundColor Green
 Write-Host 'Az idősávot és a tiltott appokat/oldalakat továbbra is a telefonon állítod.'
+Write-Host 'Az asztalon a „SociaLock állapot” ikon mutatja, mit lát a gép (AKTÍV/INAKTÍV, idősáv).'
 Write-Host "Eltávolítás: $dir\uninstall.bat (tiltási időszakban nem lehet)."
 Read-Host 'Nyomj Entert a bezáráshoz'

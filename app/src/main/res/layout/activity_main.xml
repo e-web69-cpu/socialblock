@@ -168,6 +168,9 @@
                         app:thumbTint="@color/switch_thumb" app:trackTint="@color/switch_track"
                         android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
+                <TextView android:id="@+id/textPcStatus" android:textColor="@color/text_secondary" android:textSize="13sp"
+                    android:visibility="gone" android:layout_marginTop="4dp"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" />
                 
                 <TextView android:text="@string/schedule_start_label" android:textColor="@color/text_secondary" android:textSize="14sp"
                     android:layout_marginTop="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />

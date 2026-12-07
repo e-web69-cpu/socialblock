@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.13.3: a beállítások (idősáv, tiltott appok, AKTÍV állapot, szinkronkulcs) újratelepítés után visszaállnak
+     a Google-fiók biztonsági mentéséből. -->
+<full-backup-content>
+    <include domain="sharedpref" path="socialblock_prefs.xml" />
+    <include domain="sharedpref" path="socialblock_sync.xml" />
+</full-backup-content>

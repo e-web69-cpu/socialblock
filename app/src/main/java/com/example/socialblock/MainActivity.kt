@@ -49,6 +49,8 @@ class MainActivity : AppCompatActivity() {
                 .setMessage(trace).setPositiveButton("OK", null).show()
         }
         HeartbeatWorker.schedule(this)
+        // v1.13.3: indításkor (telepítés/frissítés után is) azonnal feltölti a telefon aktuális állapotát
+        SyncManager.syncIfNeeded(this, force = true)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         // v1.13.1: a verziófelirat mindig a valódi verzióból jön (ne ragadjon be régi szám)
@@ -169,6 +171,10 @@ class MainActivity : AppCompatActivity() {
         ScheduleManager.refreshHelper(this)
         refreshHelperCard()
         refreshHeaderStatus()
+        // v1.13.3: a gép állapota ugyanazzal a jelzéssel (AKTÍV/INAKTÍV, sáv), ahogy a szerver a gépnek mutatja
+        val pc = SyncManager.pcStatusText(this)
+        binding.textPcStatus.visibility = if (pc == null) android.view.View.GONE else android.view.View.VISIBLE
+        binding.textPcStatus.text = pc ?: ""
     }
 
     // ---- Megjelenés (v1.4) ----

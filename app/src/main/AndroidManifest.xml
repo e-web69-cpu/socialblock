@@ -34,7 +34,9 @@
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:theme="@style/Theme.SocialBlock">
 
         <activity
@@ -75,6 +77,10 @@
         </service>
 
         <!-- Device Admin: nehezebbé teszi az app eltávolítását / a service kikapcsolását -->
+        <receiver
+            android:name=".HeartbeatAlarmReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".BlockDeviceAdminReceiver"
             android:exported="true"

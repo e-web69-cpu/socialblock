@@ -27,7 +27,10 @@ object SyncManager {
     private const val K_TRY_AT = "last_try_at"
     private const val K_ERR = "last_err"
     private const val RETRY_MS = 5 * 60_000L
-    private const val REFRESH_MS = 3 * 60 * 60_000L // v1.13.1: életjel legalább 3 óránként
+    private const val REFRESH_MS = 25 * 60_000L // v1.13.3: életjel legalább 25 percenként (a szerver 90 perc után nem tilt a gépen)
+    private const val K_PC_SEEN = "pc_seen"
+    private const val K_SRV_STATUS = "srv_status"
+    private const val K_SRV_WIN = "srv_win"
     private const val MIN_GAP_MS = 2_000L
 
     @Volatile private var busy = false
@@ -123,7 +126,9 @@ object SyncManager {
 
     private fun buildBody(ctx: Context): String {
         val o = JSONObject()
-        o.put("enabled", ScheduleManager.isSimpleBlockingEnabled(ctx))
+        // v1.13.3: sáv nélkül nincs tiltás – a szerver (és a gép) is kikapcsoltnak lássa
+        val w0 = ScheduleManager.getWindows(ctx).firstOrNull()
+        o.put("enabled", ScheduleManager.isSimpleBlockingEnabled(ctx) && w0 != null)
         val windows = JSONArray()
         val w = ScheduleManager.getWindows(ctx).firstOrNull()
         if (w != null) {
@@ -163,10 +168,28 @@ object SyncManager {
         busy = true
         pr.edit().putLong(K_TRY_AT, now).apply()
         val app = ctx.applicationContext
-        thread(name = "socialock-sync") {
+        thread(name = "socialock-sync") { doPost(app, key, body) }
+    }
+
+    /** v1.13.3: szinkron feltöltés a hívó szálon (háttérfeladatból, riasztásból). */
+    fun syncBlocking(ctx: Context) {
+        val key = p(ctx).getString(K_KEY, null)
+        if (key.isNullOrBlank() || busy || !hasConsent(ctx)) return
+        busy = true
+        p(ctx).edit().putLong(K_TRY_AT, System.currentTimeMillis()).apply()
+        doPost(ctx.applicationContext, key, buildBody(ctx))
+    }
+
+    private fun doPost(app: Context, key: String, body: String) {
             try {
-                val code = post(base(app) + "?r=rules", key, body).first
+                val (code, text) = post(base(app) + "?r=rules", key, body)
                 val e = p(app).edit()
+                if (code == 200) try {
+                    val j = JSONObject(text)
+                    if (j.has("pc_seen")) e.putLong(K_PC_SEEN, j.optLong("pc_seen", 0L) * 1000L)
+                    if (j.has("status")) e.putString(K_SRV_STATUS, j.optString("status", ""))
+                    if (j.has("window_text")) e.putString(K_SRV_WIN, j.optString("window_text", ""))
+                } catch (_: Exception) {}
                 when (code) {
                     200 -> e.putString(K_HASH, body).putLong(K_OK_AT, System.currentTimeMillis()).remove(K_ERR)
                     401 -> e.putString(K_ERR, "Hibás kulcs (401)")
@@ -181,7 +204,17 @@ object SyncManager {
             } finally {
                 busy = false
             }
-        }
+    }
+
+    /** v1.13.3: mit lát a gép – a szerver állapota és a gép utolsó jelentkezése. Null, ha nincs összekötött gép. */
+    fun pcStatusText(ctx: Context): String? {
+        val pr = p(ctx)
+        val seen = pr.getLong(K_PC_SEEN, 0L)
+        if (!hasKey(ctx) || seen <= 0L) return null
+        val st = if (pr.getString(K_SRV_STATUS, "") == "AKTIV") ctx.getString(R.string.status_active_word) else ctx.getString(R.string.status_inactive_word)
+        val win = pr.getString(K_SRV_WIN, "") ?: ""
+        val t = SimpleDateFormat("MM.dd. HH:mm", Locale.ROOT).format(Date(seen))
+        return ctx.getString(R.string.pc_status_line, t, st, if (win.isEmpty()) "–" else win)
     }
 
     fun statusText(ctx: Context): String {

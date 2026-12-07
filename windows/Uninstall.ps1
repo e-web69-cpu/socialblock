@@ -17,4 +17,6 @@ foreach ($l in $lines) { if ($l.Trim() -eq '# SOCIALOCK BEGIN') { $skip = $true;
 & ipconfig /flushdns | Out-Null
 Remove-NetFirewallRule -Group 'SociaLock' -ErrorAction SilentlyContinue
 Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $env:ProgramData 'SociaLock-allapot') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'SociaLock állapot.lnk') -Force -ErrorAction SilentlyContinue
 Write-Host 'Eltávolítva.' -ForegroundColor Green; Read-Host 'Enter'

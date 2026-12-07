@@ -28,28 +28,26 @@ function In-Schedule($windows, [datetime]$d) {
   return $false
 }
 
-$st = $null
+$st = $null; $online = $false
 try {
   $ep = 'https://sb.trendz.hu/api.php'
   $epFile = Join-Path $dir 'endpoint.txt'
   if (Test-Path $epFile) { $x = (Get-Content $epFile -Raw).Trim(); if ($x -like 'https://sb.trendz.hu/*' -or $x -like 'https://app.socialock.hu/*') { $ep = $x } }
   $st = Invoke-RestMethod -Uri ($ep + '?r=state') -Headers @{ 'X-Key' = (Get-Key) } -TimeoutSec 15
+  $online = $true
   $st | ConvertTo-Json -Depth 10 | Set-Content -Path $stateFile -Encoding UTF8
 } catch {
   $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
   if ($code -eq 401) {
-    # v1.13.1: a fiók törölve (az appot törölték vagy kikapcsolták a szinkront) -> nincs több tiltás.
+    # A fiók törölve (az appot törölték vagy kikapcsolták a szinkront) -> nincs több tiltás.
     $st = $null; Remove-Item $stateFile -ErrorAction SilentlyContinue
   } elseif (Test-Path $stateFile) {
-    # Hiba/offline: az utolsó ismert állapottal dolgozunk tovább (nem lazítunk).
-    $st = Get-Content $stateFile -Raw | ConvertFrom-Json
+    # Hiba/offline: az utolsó ismert állapot, de csak 3 óráig (utána felenged).
+    if (((Get-Date) - (Get-Item $stateFile).LastWriteTime).TotalHours -lt 3) { $st = Get-Content $stateFile -Raw | ConvertFrom-Json } else { $st = $null }
   } else { $st = $null }
 }
-# v1.13.1: ha a telefon 24 órája nem jelentkezett (pl. törölték az appot), a gép felengedi a tiltást.
-if ($st -and $st.phone_seen) {
-  $nowEpoch0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-  if (($nowEpoch0 - [long]$st.phone_seen) -gt 86400) { $st = $null }
-}
+# v0.5 (app v1.13.3): a telefon az irányadó. Ha a szerver szerint a telefon nem erősítette meg az állapotát
+# (INAKTÍV, nincs sáv, vagy nem jelentkezett), a gép nem tilt.
 if ($st -and ($st.phone_active -eq $false)) { $st = $null }
 
 $blocking = $false; $sites = @(); $apps = @()
@@ -58,8 +56,30 @@ if ($st -and $st.rules -and $st.rules.enabled) {
   $unlocked = $st.unlocked_until -and ([long]$st.unlocked_until -gt $nowEpoch)
   $sites = @($st.rules.sites | Where-Object { $_ -match '^[a-z0-9.-]+\.[a-z]{2,}$' })
   $apps = @($st.rules.apps)
-  $blocking = (-not $unlocked) -and ($sites.Count -gt 0 -or $apps.Count -gt 0) -and (In-Schedule $st.rules.windows (Get-Date))
+  # Online: a szerver döntése (blocking_window_now); offline: a gyorsítótárazott sáv a gép órája szerint.
+  $inWin = if ($online -and ($null -ne $st.blocking_window_now)) { [bool]$st.blocking_window_now } else { In-Schedule $st.rules.windows (Get-Date) }
+  $blocking = (-not $unlocked) -and ($sites.Count -gt 0 -or $apps.Count -gt 0) -and $inWin
 }
+
+# ---- Állapot a felhasználónak (ugyanaz a jelzés, mint a telefonon): C:\ProgramData\SociaLock-allapot\allapot.txt ----
+try {
+  $sd = Join-Path $env:ProgramData 'SociaLock-allapot'
+  if (-not (Test-Path $sd)) { New-Item -ItemType Directory -Path $sd -Force | Out-Null; & icacls $sd /grant '*S-1-5-32-545:(OI)(CI)RX' | Out-Null }
+  $win = ''; if ($st -and $st.rules -and @($st.rules.windows).Count -gt 0) { $w0 = @($st.rules.windows)[0]; $win = "$($w0.start)–$($w0.end)" }
+  $ph = 'nincs adat'; if ($st -and $st.phone_seen) { $ph = ([DateTimeOffset]::FromUnixTimeSeconds([long]$st.phone_seen)).ToLocalTime().ToString('yyyy.MM.dd. HH:mm') }
+  $txt = @(
+    'SociaLock – a gép állapota',
+    '',
+    ('Állapot:   ' + $(if ($blocking) { 'AKTÍV (tilt)' } else { 'INAKTÍV (nem tilt)' })),
+    ('Idősáv:    ' + $(if ($win) { $win } else { 'nincs' })),
+    ('Telefon:   ' + $(if ($st -and $st.phone_active -ne $false) { 'megerősítve' } else { 'nem erősítette meg (a gép nem tilt)' }) + ', utoljára: ' + $ph),
+    ('Szerver:   ' + $(if ($online) { 'elérhető' } else { 'nem érhető el (utolsó ismert állapot)' })),
+    ('Frissítve: ' + (Get-Date).ToString('yyyy.MM.dd. HH:mm:ss')),
+    '',
+    'A tiltást a telefonon állítod. A gép percenként frissít.'
+  )
+  [IO.File]::WriteAllText((Join-Path $sd 'allapot.txt'), (($txt -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding $false))
+} catch { }
 
 $lines = @(Get-Content $hostsFile -ErrorAction Stop)
 $out = New-Object Collections.Generic.List[string]; $skip = $false

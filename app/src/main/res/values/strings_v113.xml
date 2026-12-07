@@ -32,4 +32,8 @@ Küldd ide: <b>info@socialock.hu</b>, vagy válaszolj a tesztelői meghívóra.<
 <p>Weboldal: <b>socialock.hu</b></p>
 <p>Az app <b>nem</b> olvassa az üzeneteidet és a képernyő tartalmát. Részletek a menü Adatvédelmi és Kisegítő lehetőség pontjában.</p>
 ]]></string>
+    <!-- v1.13.3 -->
+    <string name="status_active_word">AKTÍV</string>
+    <string name="status_inactive_word">INAKTÍV</string>
+    <string name="pc_status_line">Gép: utoljára %1$s · %2$s · sáv: %3$s</string>
 </resources>

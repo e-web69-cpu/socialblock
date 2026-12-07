@@ -100,7 +100,8 @@ function effectiveState(array $a): array {
     $blocking = $fresh && blockingNow($a['rules']);
     return ['server_time' => date('c'), 'rules' => $rules, 'blocking_window_now' => $blocking,
         'phone_active' => $fresh, 'phone_seen' => seenAt($a), 'pc_seen' => (int)($a['pc_seen'] ?? 0),
-        'status' => !empty($rules['enabled']) ? 'AKTIV' : 'INAKTIV',
+        // ugyanaz a jelentés, mint a telefon fejlécén: AKTÍV = most tilt
+        'status' => $blocking ? 'AKTIV' : 'INAKTIV',
         'window_text' => $win ? ($win['start'] . '–' . $win['end']) : '',
         'fresh_minutes' => intdiv(PHONE_FRESH, 60),
         'unlocked' => false, 'unlocked_until' => null, 'updated' => $a['updated']];
