@@ -13,8 +13,8 @@ android {
         targetSdk = 36
         // Két változat ugyanabból a kódból: éles (pcsync=false, gépes szinkron rejtve) és béta (pcsync=true).
         // A béta versionCode-ja mindig nagyobb legyen, mint az élesé.
-        versionCode = (project.findProperty("vcode") ?: "40").toString().toInt()
-        versionName = (project.findProperty("vname") ?: "1.15.0-beta").toString()
+        versionCode = (project.findProperty("vcode") ?: "42").toString().toInt()
+        versionName = (project.findProperty("vname") ?: "1.15.1-beta").toString()
         buildConfigField("boolean", "PC_SYNC", (project.findProperty("pcsync") ?: "true").toString())
     }
 
