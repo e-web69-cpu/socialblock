@@ -4,7 +4,7 @@
     <string name="website_menu_title">Weboldal: socialock.hu</string>
     <string name="always_available">Mindig elérhető (nem tiltható)</string>
 
-    <string name="pc_connect">Desktop összekötése</string>
+    <string name="pc_connect">Saját gép összekötése</string>
     <string name="pc_code_only">Csak kód</string>
     <string name="pc_link_subject">SociaLock – számítógép összekötése</string>
     <string name="pc_link_text">Nyisd meg ezt a linket a Windows-gépen 10 percen belül: %1$s\n\nNyisd meg a letöltött zip-et, kattints duplán a SociaLock-telepito.bat fájlra, és a rendszergazdai kérdésre válaszolj Igen-nel. Kódot nem kell begépelni.</string>
@@ -23,7 +23,7 @@
 • <b>Valós használat:</b> hagyd futni 1–2 hétig a saját esti vagy munkaidős sávodban.<br>
 • <b>Kiskapu-keresés:</b> próbáld megkerülni a tiltást (lazítás a sávban, app kikapcsolása, eltávolítás). Ha sikerül, az nekünk a legértékesebb visszajelzés.<br>
 • <b>Újraindítás:</b> indítsd újra a telefont a sávban, és nézd meg, újra tilt-e.<br>
-• <b>Desktop (laptop vagy asztali gép, Windows):</b> ☰ → Desktop szinkron → Kód beolvasása.</p>
+• <b>Saját gép (laptop vagy PC, Windows):</b> ☰ → Saját gép szinkron → Kód beolvasása.</p>
 <h3>3. Ami mindig elérhető marad</h3>
 <p>A telefon (hívás, segélyhívás), a banki és a térképes appok nem tilthatók, a listában szürkén látszanak. Ha egy fontos appod (pl. bankod) mégis tiltható, szólj.</p>
 <h3>4. Hibajelentés</h3>
@@ -37,27 +37,27 @@ Küldd ide: <b>info@socialock.hu</b>, vagy válaszolj a tesztelői meghívóra.<
     <string name="status_inactive_word">INAKTÍV</string>
     <string name="pc_status_line">Gép: utoljára %1$s · %2$s · sáv: %3$s</string>
     <!-- v1.14: fordított gép-összekötés -->
-    <string name="pc_v14_lead">Így a laptopod vagy asztali géped is ugyanakkor tilt, mint a telefonod.</string>
-    <string name="pc_v14_steps">1. A laptopon vagy asztali gépen (Windows) nyisd meg ezt az oldalt: socialock.hu/szinkron\n\n2. Ott megjelenik egy QR-kód és egy 6 jegyű kód. Koppints itt a „Kód beolvasása” gombra, vagy a „Kód beírása” gombbal írd be a számokat.\n\n3. A desktopon megjelenik a telepítő és egy rövid útmutató videó.\n\n(Fejlesztés alatt – béta funkció.)</string>
+    <string name="pc_v14_lead">Így a saját géped (laptop vagy PC) is ugyanakkor tilt, mint a telefonod.</string>
+    <string name="pc_v14_steps">1. A saját gépeden (laptop vagy PC, Windows) nyisd meg ezt az oldalt: socialock.hu/szinkron\n\n2. Ott megjelenik egy QR-kód és egy 6 jegyű kód. Koppints itt a „Kód beolvasása” gombra, vagy a „Kód beírása” gombbal írd be a számokat.\n\n3. A saját gépeden megjelenik a telepítő és egy rövid útmutató videó.\n\n(Fejlesztés alatt – béta funkció.)</string>
     <string name="pc_v14_scan">Kód beolvasása</string>
     <string name="pc_v14_type">Kód beírása</string>
     <string name="pc_v14_accept">Elfogadom</string>
-    <string name="pc_v14_type_title">A desktopon látható kód</string>
+    <string name="pc_v14_type_title">A saját gépeden látható kód</string>
     <string name="pc_v14_type_msg">Írd be a socialock.hu/szinkron oldalon látható 6 számjegyet.</string>
     <string name="pc_v14_link">Összekötés</string>
     <string name="pc_v14_six_digits">A kód 6 számjegyből áll.</string>
-    <string name="pc_v14_bad_qr">Ez nem a SociaLock desktop-kódja. Olvasd be a socialock.hu/szinkron oldalon látható QR-kódot.</string>
-    <string name="pc_v14_ok">Kész! A desktopon most megjelenik a „Telepítő letöltése” gomb. Töltsd le, és futtasd a telepítőt.</string>
-    <string name="pc_v14_unknown">Ez a kód lejárt vagy hibás. A desktopon kérj új kódot, és próbáld újra.</string>
+    <string name="pc_v14_bad_qr">Ez nem a SociaLock saját gépes kódja. Olvasd be a socialock.hu/szinkron oldalon látható QR-kódot.</string>
+    <string name="pc_v14_ok">Kész! A saját gépeden most megjelenik a „Telepítő letöltése” gomb. Töltsd le, és futtasd a telepítőt.</string>
+    <string name="pc_v14_unknown">Ez a kód lejárt vagy hibás. A saját gépeden kérj új kódot, és próbáld újra.</string>
     <string name="pc_v14_too_many">Túl sok próbálkozás. Várj 10 percet.</string>
     <string name="pc_v14_failed">Nem sikerült összekötni. Van internet a telefonon?</string>
     <string name="update_menu_title">Frissítés keresése (Play Áruház)</string>
     <!-- v1.15: éles változat – a gépes szinkron hamarosan; béta-csatlakozás -->
-    <string name="pc_soon_menu">Desktop szinkron (hamarosan)</string>
-    <string name="pc_soon_title">Desktop szinkron – hamarosan</string>
-    <string name="pc_soon_body">Hamarosan a laptopod vagy asztali géped is ugyanakkor tilt, mint a telefonod. Windowson a böngészőben letiltja a megadott oldalakat (például a Facebookot vagy a Gmailt), és a telefonon tiltott appok asztali változatát is elzárja az internettől. Így este a desktopról sem tudod elküldeni, amit a telefon megállított.\n\nA funkció a béta tesztben már elérhető, és a következő frissítéssel mindenkinek megérkezik.\n\nSzeretnéd már most kipróbálni? Csatlakozz a béta teszthez:\n1. Lépj be a tesztelői csoportba („Csatlakozom a csoporthoz”).\n2. Nyisd meg a béta meghívót, és koppints: „Tesztelő leszek”.\n3. A Play Áruház rövidesen frissíti az appot a béta verzióra.</string>
+    <string name="pc_soon_menu">Saját gép szinkron (hamarosan)</string>
+    <string name="pc_soon_title">Saját gép szinkron – hamarosan</string>
+    <string name="pc_soon_body">Hamarosan a saját géped (laptop vagy PC) is ugyanakkor tilt, mint a telefonod. Windowson a böngészőben letiltja a megadott oldalakat (például a Facebookot vagy a Gmailt), és a telefonon tiltott appok asztali változatát is elzárja az internettől. Így este a saját gépedről sem tudod elküldeni, amit a telefon megállított.\n\nA funkció a béta tesztben már elérhető, és a következő frissítéssel mindenkinek megérkezik.\n\nSzeretnéd már most kipróbálni? Csatlakozz a béta teszthez:\n1. Lépj be a tesztelői csoportba („Csatlakozom a csoporthoz”).\n2. Nyisd meg a béta meghívót, és koppints: „Tesztelő leszek”.\n3. A Play Áruház rövidesen frissíti az appot a béta verzióra.</string>
     <string name="pc_soon_group">Csatlakozom a csoporthoz</string>
     <string name="pc_soon_optin">Béta meghívó</string>
     <string name="pc_soon_close">Bezárás</string>
-    <string name="pc_card">💻 Desktopon is tiltson? Összekötés →</string>
+    <string name="pc_card">💻 Tiltson a saját gépeden is? Összekötés →</string>
 </resources>

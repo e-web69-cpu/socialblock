@@ -37,7 +37,7 @@ jobs:
 
       - name: Build release AAB (éles, gépes szinkron nélkül)
         run: |
-          gradle bundleRelease --no-daemon -Ppcsync=false -Pvcode=41 -Pvname=1.14.2
+          gradle bundleRelease --no-daemon -Ppcsync=false -Pvcode=43 -Pvname=1.14.3
           cp app/build/outputs/bundle/release/app-release.aab /tmp/aabs/prod.aab
           cp /tmp/aabs/beta.aab app/build/outputs/bundle/release/app-release.aab
 
