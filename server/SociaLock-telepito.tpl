@@ -21,6 +21,7 @@ Add-Type -AssemblyName System.Security
 try { $Host.UI.RawUI.WindowTitle = 'SociaLock telepítő' } catch { }
 $GUI = ("$env:SL_GUI" -eq '1')
 try { Start-Transcript -Path (Join-Path $env:TEMP 'SociaLock-telepito.log') -Force | Out-Null } catch { }
+trap { if ($GUI) { Write-Output "HIBA: $($_.Exception.Message)"; exit 1 }; Write-Host ''; Write-Host ('Hiba: ' + $_.Exception.Message) -ForegroundColor Red; Write-Host ('Napló: ' + (Join-Path $env:TEMP 'SociaLock-telepito.log')); Read-Host 'Nyomj Entert a bezáráshoz'; exit 1 }
 function Fail($msg) { if ($GUI) { Write-Output "HIBA: $msg"; exit 1 }; Write-Host ''; Write-Host $msg -ForegroundColor Red; Read-Host 'Nyomj Entert a bezáráshoz'; exit 1 }
 
 $dir = Join-Path $env:ProgramData 'SociaLock'
