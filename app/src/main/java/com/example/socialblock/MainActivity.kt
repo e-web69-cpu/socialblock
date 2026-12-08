@@ -193,8 +193,11 @@ class MainActivity : AppCompatActivity() {
         refreshHeaderStatus()
         // v1.13.3: a gép állapota ugyanazzal a jelzéssel (AKTÍV/INAKTÍV, sáv), ahogy a szerver a gépnek mutatja
         val pc = SyncManager.pcStatusText(this)
-        binding.textPcStatus.visibility = if (pc == null) android.view.View.GONE else android.view.View.VISIBLE
+        binding.textPcStatus.visibility = if (pc == null || !BuildConfig.PC_SYNC) android.view.View.GONE else android.view.View.VISIBLE
         binding.textPcStatus.text = pc ?: ""
+        // v1.15: a gép-összekötés kiemelt kártyája (csak a béta változatban, és csak amíg nincs összekötött gép)
+        binding.pcCard.visibility = if (BuildConfig.PC_SYNC && pc == null) android.view.View.VISIBLE else android.view.View.GONE
+        binding.pcCard.setOnClickListener { InfoMenu.showPcDialog(this) }
     }
 
     // ---- Megjelenés (v1.4) ----

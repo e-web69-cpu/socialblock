@@ -11,8 +11,11 @@ android {
         applicationId = "hu.socialock.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 38
-        versionName = "1.14.0-beta"
+        // Két változat ugyanabból a kódból: éles (pcsync=false, gépes szinkron rejtve) és béta (pcsync=true).
+        // A béta versionCode-ja mindig nagyobb legyen, mint az élesé.
+        versionCode = (project.findProperty("vcode") ?: "40").toString().toInt()
+        versionName = (project.findProperty("vname") ?: "1.15.0-beta").toString()
+        buildConfigField("boolean", "PC_SYNC", (project.findProperty("pcsync") ?: "true").toString())
     }
 
     signingConfigs {
@@ -45,6 +48,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

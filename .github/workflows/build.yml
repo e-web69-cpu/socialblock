@@ -30,8 +30,16 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Build release AAB
-        run: gradle bundleRelease --no-daemon
+      - name: Build release AAB (béta, gépes szinkronnal)
+        run: |
+          gradle bundleRelease --no-daemon
+          mkdir -p /tmp/aabs && cp app/build/outputs/bundle/release/app-release.aab /tmp/aabs/beta.aab
+
+      - name: Build release AAB (éles, gépes szinkron nélkül)
+        run: |
+          gradle bundleRelease --no-daemon -Ppcsync=false -Pvcode=39 -Pvname=1.14.1
+          cp app/build/outputs/bundle/release/app-release.aab /tmp/aabs/prod.aab
+          cp /tmp/aabs/beta.aab app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -50,7 +58,8 @@ jobs:
         run: |
           mkdir -p /tmp/apkpub
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/apkpub/SociaLock-latest.apk
-          cp app/build/outputs/bundle/release/app-release.aab /tmp/apkpub/SociaLock-release-unsigned.aab
+          cp /tmp/aabs/beta.aab /tmp/apkpub/SociaLock-release-unsigned.aab
+          cp /tmp/aabs/prod.aab /tmp/apkpub/SociaLock-release-prod-unsigned.aab
           cd /tmp/apkpub
           git init -q -b apk
           git config user.name "github-actions"

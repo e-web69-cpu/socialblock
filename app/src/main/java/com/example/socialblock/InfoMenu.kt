@@ -26,7 +26,7 @@ object InfoMenu {
         items.forEachIndexed { i, (title, _) -> popup.menu.add(0, i, i, title) }
         popup.menu.add(0, items.size, items.size, R.string.sync_menu_title)
         popup.menu.add(0, items.size + 1, items.size + 1, R.string.sites_menu_title)
-        popup.menu.add(0, items.size + 2, items.size + 2, R.string.pc_menu_title)
+        popup.menu.add(0, items.size + 2, items.size + 2, if (BuildConfig.PC_SYNC) R.string.pc_menu_title else R.string.pc_soon_menu)
         popup.menu.add(0, items.size + 3, items.size + 3, R.string.website_menu_title)
         popup.menu.add(0, items.size + 4, items.size + 4, R.string.update_menu_title)
         popup.setOnMenuItemClickListener { item ->
@@ -83,7 +83,23 @@ object InfoMenu {
     private const val WEBSITE = "https://socialock.hu"
     private const val PC_LINK = "https://raw.githubusercontent.com/e-web69-cpu/socialblock/main/dist/SociaLock_windows_modul.zip"
 
-    private fun showPcDialog(activity: Activity) {
+    private const val TESTER_GROUP = "https://groups.google.com/g/socialock-tesztelok/about"
+    private const val BETA_OPTIN = "https://play.google.com/apps/testing/hu.socialock.app"
+
+    /** Éles változat: a gépes szinkron még nincs benne – leírás + csatlakozás a béta teszthez. */
+    private fun showPcSoon(activity: Activity) {
+        fun open(u: String) { try { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))) } catch (_: Exception) {} }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.pc_soon_title)
+            .setMessage(R.string.pc_soon_body)
+            .setPositiveButton(R.string.pc_soon_group) { _, _ -> open(TESTER_GROUP) }
+            .setNeutralButton(R.string.pc_soon_optin) { _, _ -> open(BETA_OPTIN) }
+            .setNegativeButton(R.string.pc_soon_close, null)
+            .show()
+    }
+
+    fun showPcDialog(activity: Activity) {
+        if (!BuildConfig.PC_SYNC) { showPcSoon(activity); return }
         if (SyncManager.isV2(activity) || !SyncManager.hasKey(activity)) { showPcDialogV3(activity); return }
         val pad = (20 * activity.resources.displayMetrics.density).toInt()
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }

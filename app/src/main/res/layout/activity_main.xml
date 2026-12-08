@@ -171,6 +171,10 @@
                 <TextView android:id="@+id/textPcStatus" android:textColor="@color/text_secondary" android:textSize="13sp"
                     android:visibility="gone" android:layout_marginTop="4dp"
                     android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView android:id="@+id/pcCard" android:text="@string/pc_card" android:textColor="#2D65F8" android:textSize="15sp"
+                    android:textStyle="bold" android:background="#E8EFFF" android:padding="12dp" android:layout_marginTop="8dp"
+                    android:visibility="gone" android:clickable="true" android:focusable="true"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" />
                 
                 <TextView android:text="@string/schedule_start_label" android:textColor="@color/text_secondary" android:textSize="14sp"
                     android:layout_marginTop="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
