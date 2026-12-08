@@ -26,15 +26,20 @@
   </div>
 
   <div id="slg-done" style="display:none">
-    <p style="font-size:20px;font-weight:700;margin:6px 0 16px">✓ A telefon összekötötte a gépet. Már csak a telepítés van hátra:</p>
-    <ol style="text-align:left;max-width:520px;margin:0 auto;padding-left:0;list-style:none;font-size:17px;line-height:1.45">
-      <li style="display:flex;gap:14px;margin:0 0 18px;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">1</span><span><b>Kattints erre a gombra:</b><br><button id="slg-copy" type="button" style="margin-top:8px;font-size:18px;font-weight:800;padding:12px 22px;border-radius:12px;border:0;background:#2f6bff;color:#fff;cursor:pointer">Telepítő parancs másolása</button></span></li>
-      <li style="display:flex;gap:14px;margin:0 0 18px;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">2</span><span>Nyomd meg egyszerre: <span style="display:inline-block;border:2px solid #c9d2e3;border-bottom-width:4px;border-radius:8px;padding:1px 9px;font-weight:800;background:#fff;font-size:15px">⊞ Windows</span> + <span style="display:inline-block;border:2px solid #c9d2e3;border-bottom-width:4px;border-radius:8px;padding:1px 9px;font-weight:800;background:#fff;font-size:15px">R</span><br>A megjelenő kis ablakba illeszd be: <span style="display:inline-block;border:2px solid #c9d2e3;border-bottom-width:4px;border-radius:8px;padding:1px 9px;font-weight:800;background:#fff;font-size:15px">Ctrl</span> + <span style="display:inline-block;border:2px solid #c9d2e3;border-bottom-width:4px;border-radius:8px;padding:1px 9px;font-weight:800;background:#fff;font-size:15px">V</span>, majd <span style="display:inline-block;border:2px solid #c9d2e3;border-bottom-width:4px;border-radius:8px;padding:1px 9px;font-weight:800;background:#fff;font-size:15px">Enter</span>.</span></li>
-      <li style="display:flex;gap:14px;margin:0 0 18px;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">3</span><span>A kérdésre („Engedélyezi, hogy az alkalmazás…?”) kattints: <b>Igen</b>.</span></li>
-      <li style="display:flex;gap:14px;margin:0;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#10B981;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">✓</span><span><b>Kész.</b> A kék ablak kiírja: „Kész.” Az asztalon a <b>SociaLock állapot</b> ikon mutatja, mit lát a gép.</span></li>
+    <p style="font-size:20px;font-weight:700;margin:6px 0 18px">✓ Összekötve. Még egy letöltés, és kész:</p>
+    <a id="slg-dl" href="#" style="display:inline-block;font-size:20px;font-weight:800;padding:16px 30px;border-radius:14px;background:#2f6bff;color:#fff;text-decoration:none;box-shadow:0 6px 18px rgba(47,107,255,.3)">⬇ SociaLock letöltése a gépre</a>
+    <ol style="text-align:left;max-width:500px;margin:26px auto 0;padding-left:0;list-style:none;font-size:17px;line-height:1.45">
+      <li style="display:flex;gap:14px;margin:0 0 18px;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">1</span><span>Nyisd meg a letöltött fájlt (a böngésző alján vagy jobb felső sarkában).</span></li>
+      <li style="display:flex;gap:14px;margin:0 0 18px;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">2</span><span>Ha a gép rákérdez, hogy megbízol-e benne, válaszd: <b>Megtartás</b>, illetve <b>Futtatás</b> / <b>Igen</b>.<br><span style="font-size:14px;opacity:.7">Új programnál a Windows mindig óvatoskodik – ez normális.</span></span></li>
+      <li style="display:flex;gap:14px;margin:0;align-items:flex-start"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#10B981;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">✓</span><span><b>Kész.</b> Ezután a gép ugyanakkor tilt, mint a telefonod.</span></li>
     </ol>
-    <p id="slg-cmdbox" style="font-size:12px;opacity:.65;margin:18px auto 0;max-width:520px;word-break:break-all">Parancs: <code id="slg-cmd"></code></p>
-    <p style="font-size:13px;opacity:.65;margin:8px 0 0">Más lehetőség: <a id="slg-dl" href="#" style="color:#2f6bff">telepítő letöltése (.exe)</a> – ezt a böngésző és a Windows gyanúsnak jelezheti.</p>
+    <details style="max-width:500px;margin:24px auto 0;text-align:left;font-size:14px;color:#4b5563">
+      <summary style="cursor:pointer;font-weight:700">Nem indul el? Másik mód</summary>
+      <p style="margin:10px 0 6px">1. <button id="slg-copy" type="button" style="font-size:14px;font-weight:700;padding:6px 12px;border-radius:8px;border:0;background:#2f6bff;color:#fff;cursor:pointer">Parancs másolása</button></p>
+      <p style="margin:0 0 6px">2. Nyomd meg: <b>Windows + R</b>, illeszd be (<b>Ctrl + V</b>), majd <b>Enter</b>.</p>
+      <p style="margin:0 0 6px">3. A kérdésre: <b>Igen</b>.</p>
+      <p style="margin:8px 0 0;font-size:12px;opacity:.7;word-break:break-all"><code id="slg-cmd"></code></p>
+    </details>
   </div>
 
   <p id="slg-err" style="display:none;color:#c62828;font-size:15px;margin-top:16px"></p>
@@ -63,7 +68,7 @@
         if (!j) return;
         if (j.linked) {
           stop();
-          $('slg-dl').href = j.download; var code = (j.download.split('c=')[1] || ''); var cmd = 'powershell -c "irm app.socialock.hu/v2.php?i=' + code + '|iex"'; $('slg-cmd').textContent = cmd; $('slg-copy').onclick = function () { var done = function () { $('slg-copy').textContent = '✓ Másolva – most: Windows + R'; $('slg-copy').style.background = '#10B981'; }; if (navigator.clipboard) { navigator.clipboard.writeText(cmd).then(done, function () { window.prompt('Másold ki:', cmd); }); } else { window.prompt('Másold ki:', cmd); } };
+          $('slg-dl').href = j.download; var code = (j.download.split('c=')[1] || ''); var cmd = 'powershell -c "irm app.socialock.hu/v2.php?i=' + code + '|iex"'; $('slg-cmd').textContent = cmd; $('slg-copy').onclick = function () { var done = function () { $('slg-copy').textContent = '✓ Másolva'; $('slg-copy').style.background = '#10B981'; }; if (navigator.clipboard) { navigator.clipboard.writeText(cmd).then(done, function () { window.prompt('Másold ki:', cmd); }); } else { window.prompt('Másold ki:', cmd); } };
           show('slg-wait', false); show('slg-done', true); err('');
         }
       })
