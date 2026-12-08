@@ -28,7 +28,15 @@ object InfoMenu {
         popup.menu.add(0, items.size + 1, items.size + 1, R.string.sites_menu_title)
         popup.menu.add(0, items.size + 2, items.size + 2, R.string.pc_menu_title)
         popup.menu.add(0, items.size + 3, items.size + 3, R.string.website_menu_title)
+        popup.menu.add(0, items.size + 4, items.size + 4, R.string.update_menu_title)
         popup.setOnMenuItemClickListener { item ->
+            if (item.itemId == items.size + 4) {
+                // v1.14: a Play Áruház SociaLock-oldala, ott a „Frissítés” gomb
+                val pkg = activity.packageName
+                try { activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$pkg")).setPackage("com.android.vending")) }
+                catch (_: Exception) { try { activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))) } catch (_: Exception) {} }
+                return@setOnMenuItemClickListener true
+            }
             if (item.itemId == items.size + 3) {
                 try { activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(WEBSITE))) } catch (_: Exception) {}
                 return@setOnMenuItemClickListener true

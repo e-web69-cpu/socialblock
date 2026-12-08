@@ -51,4 +51,5 @@ Küldd ide: <b>info@socialock.hu</b>, vagy válaszolj a tesztelői meghívóra.<
     <string name="pc_v14_unknown">Ez a kód lejárt vagy hibás. A gépen kérj új kódot, és próbáld újra.</string>
     <string name="pc_v14_too_many">Túl sok próbálkozás. Várj 10 percet.</string>
     <string name="pc_v14_failed">Nem sikerült összekötni. Van internet a telefonon?</string>
+    <string name="update_menu_title">Frissítés keresése (Play Áruház)</string>
 </resources>
