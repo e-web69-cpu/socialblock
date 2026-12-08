@@ -1,70 +1,66 @@
-// SociaLock böngészőmodul – a szerver (sb.trendz.hu) állapotát olvassa (csak olvasó kulccsal),
-// és a tiltási időszakban a listán lévő oldalakat a saját tiltó oldalra irányítja.
-const API = "https://sb.trendz.hu/api.php?r=state";
-const POLL_MIN = 1;
+// SociaLock böngészőbővítmény. A telefon az irányadó: a szerver mondja meg, van-e most tiltás
+// (blocking_window_now). Ha a szerver nem érhető el, az utolsó ismert állapot 3 óráig érvényes.
+const API = "https://app.socialock.hu/v2.php";
+const CACHE_MS = 3 * 3600 * 1000;
 
-async function getCfg() {
-  return chrome.storage.local.get({ readKey: "", state: null, lastOk: 0, lastErr: "" });
+const get = () => chrome.storage.local.get({ readKey: "", state: null, lastOk: 0, lastErr: "" });
+
+function hostAllowed(d) {
+  const hosts = chrome.runtime.getManifest().host_permissions.map(h => h.replace(/^\*:\/\/(\*\.)?/, "").replace(/\/\*$/, ""));
+  return hosts.some(h => d === h || d.endsWith("." + h));
 }
 
-function hm(s) { const m = /^(\d\d):(\d\d)$/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; }
-
-// Ugyanaz a logika, mint a szerveren (napok: 1 = vasárnap … 7 = szombat), a gép helyi idejével.
-function inSchedule(windows, d) {
-  const dow = d.getDay() + 1, prev = dow === 1 ? 7 : dow - 1, now = d.getHours() * 60 + d.getMinutes();
-  for (const w of windows || []) {
-    const s = hm(w.start), e = hm(w.end), days = w.days || [];
-    if (s === null || e === null) continue;
-    if (s <= e) { if (days.includes(dow) && now >= s && now < e) return true; }
-    else {
-      if (days.includes(dow) && now >= s) return true;
-      if (days.includes(prev) && now < e) return true;
-    }
-  }
-  return false;
-}
-
-function isBlockingNow(st) {
-  if (!st || !st.rules || !st.rules.enabled) return false;
-  const nowSec = Date.now() / 1000;
-  if (st.unlocked_until && nowSec < st.unlocked_until) return false; // feloldva
-  return inSchedule(st.rules.windows, new Date());
+function blockingNow(c) {
+  const st = c.state;
+  if (!c.readKey || !st || !st.rules || !st.rules.enabled || st.phone_active === false) return false;
+  if (Date.now() - c.lastOk > CACHE_MS) return false;
+  if (st.unlocked_until && Date.now() / 1000 < st.unlocked_until) return false;
+  return !!st.blocking_window_now;
 }
 
 async function applyRules() {
-  const { state } = await getCfg();
-  const sites = (state && state.rules && state.rules.sites) || [];
-  const blocking = isBlockingNow(state) && sites.length > 0;
+  const c = await get();
+  const sites = ((c.state && c.state.rules && c.state.rules.sites) || []).filter(d => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d));
+  const on = blockingNow(c) && sites.length > 0;
   const old = await chrome.declarativeNetRequest.getDynamicRules();
-  const removeRuleIds = old.map(r => r.id);
-  const addRules = blocking ? sites.map((d, i) => ({
+  const addRules = on ? sites.map((d, i) => ({
     id: i + 1, priority: 1,
-    action: { type: "redirect", redirect: { extensionPath: "/blocked.html?site=" + encodeURIComponent(d) } },
-    condition: { requestDomains: [d], resourceTypes: ["main_frame"] }
+    action: hostAllowed(d)
+      ? { type: "redirect", redirect: { extensionPath: "/blocked.html?site=" + encodeURIComponent(d) } }
+      : { type: "block" },
+    condition: { requestDomains: [d], resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest", "websocket"] }
   })) : [];
-  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
-  await chrome.action.setBadgeText({ text: blocking ? "ON" : "" });
-  await chrome.action.setBadgeBackgroundColor({ color: "#2D65F8" });
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old.map(r => r.id), addRules });
+  await chrome.action.setBadgeText({ text: !c.readKey ? "!" : on ? "ON" : "" });
+  await chrome.action.setBadgeBackgroundColor({ color: !c.readKey ? "#F59E0B" : "#2D65F8" });
+  if (on) {
+    // A már nyitva lévő lapokat is lezárja (pl. futó chat).
+    const pats = sites.filter(hostAllowed).flatMap(d => ["*://" + d + "/*", "*://*." + d + "/*"]);
+    if (pats.length) {
+      const tabs = await chrome.tabs.query({ url: pats });
+      for (const t of tabs) {
+        const d = sites.find(s => { try { const h = new URL(t.url).hostname; return h === s || h.endsWith("." + s); } catch (e) { return false; } }) || "";
+        chrome.tabs.update(t.id, { url: chrome.runtime.getURL("/blocked.html?site=" + encodeURIComponent(d)) });
+      }
+    }
+  }
 }
 
 async function poll() {
-  const { readKey } = await getCfg();
-  if (!readKey) { await chrome.storage.local.set({ lastErr: "Nincs kulcs megadva." }); return applyRules(); }
-  try {
-    const r = await fetch(API, { headers: { "X-Key": readKey }, cache: "no-store" });
-    if (r.status === 401) throw new Error("Hibás kulcs (401)");
-    if (!r.ok) throw new Error("Szerverhiba (" + r.status + ")");
-    const st = await r.json();
-    await chrome.storage.local.set({ state: st, lastOk: Date.now(), lastErr: "" });
-  } catch (e) {
-    // Hiba esetén az utoljára ismert állapotból dolgozunk tovább (nem lazítunk).
-    await chrome.storage.local.set({ lastErr: String(e.message || e) });
+  const c = await get();
+  if (c.readKey) {
+    try {
+      const r = await fetch(API + "?r=state", { headers: { "X-Key": c.readKey }, cache: "no-store" });
+      if (r.status === 401) { await chrome.storage.local.set({ readKey: "", state: null, lastErr: "" }); }
+      else if (!r.ok) throw new Error("szerverhiba " + r.status);
+      else await chrome.storage.local.set({ state: await r.json(), lastOk: Date.now(), lastErr: "" });
+    } catch (e) { await chrome.storage.local.set({ lastErr: String(e.message || e) }); }
   }
   await applyRules();
 }
 
-chrome.runtime.onInstalled.addListener(() => { chrome.alarms.create("poll", { periodInMinutes: POLL_MIN }); poll(); });
-chrome.runtime.onStartup.addListener(() => { chrome.alarms.create("poll", { periodInMinutes: POLL_MIN }); poll(); });
+function boot() { chrome.alarms.create("poll", { periodInMinutes: 1 }); poll(); }
+chrome.runtime.onInstalled.addListener(d => { boot(); if (d.reason === "install") chrome.tabs.create({ url: "popup.html?full=1" }); });
+chrome.runtime.onStartup.addListener(boot);
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "poll") poll(); });
-chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.readKey) poll(); });
-chrome.runtime.onMessage.addListener((m, _s, send) => { if (m === "poll") poll().then(() => send(true)); return true; });
+chrome.runtime.onMessage.addListener((m, _s, send) => { if (m === "poll") { poll().then(() => send(true)); return true; } });

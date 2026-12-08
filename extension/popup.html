@@ -1,2 +1,30 @@
-<!doctype html><html><head><meta charset="utf-8"><style>body{font:14px system-ui,sans-serif;width:260px;margin:12px;color:#0f172a}b{color:#2D65F8}a{color:#2D65F8;cursor:pointer}</style></head>
-<body><div><b>SociaLock</b> böngészőmodul</div><p id="s">…</p><a id="o">Beállítások</a><script src="popup.js"></script></body></html>
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>SociaLock</title>
+<style>
+body{font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;color:#0f172a;margin:0;background:#fff}
+.w{width:330px;padding:18px 18px 16px;box-sizing:border-box;text-align:center}
+body.full{background:linear-gradient(180deg,#eef4ff,#f2fbf7);min-height:100vh}
+body.full .w{width:auto;max-width:480px;margin:48px auto;background:#fff;border-radius:20px;padding:32px 28px;box-shadow:0 10px 40px rgba(15,23,42,.08)}
+.logo{width:56px;height:56px}h1{font-size:21px;margin:6px 0 2px}h1 b{color:#2D65F8}h1 i{font-style:normal;color:#10B981}
+.sub{color:#5d6670;margin:0 0 14px}
+.btn{display:inline-block;font:700 16px system-ui,sans-serif;padding:11px 20px;border-radius:12px;border:0;background:#2D65F8;color:#fff;cursor:pointer}
+.code{font:800 34px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;margin:10px 0 4px}
+#qr svg{display:block;margin:6px auto}
+ol{text-align:left;padding-left:20px;margin:12px 0 0;color:#334155}
+.pill{display:inline-block;border-radius:999px;padding:4px 14px;font-weight:800;letter-spacing:.05em}
+.on{background:#e7f8f1;color:#059669}.off{background:#eef1f6;color:#5d6670}
+.small{font-size:12px;color:#8a93a3;margin-top:10px}.err{color:#dc2626}
+</style></head><body><div class="w">
+<img class="logo" src="logo.png" alt=""><h1><b>S</b>ocia<i>L</i>ock</h1>
+<p class="sub">Így a gépen is ugyanakkor tilt, mint a telefonon.</p>
+<div id="v-start" hidden><button class="btn" id="go">Összekötés a telefonnal</button></div>
+<div id="v-code" hidden>
+  <div id="qr"></div><div class="code" id="code"></div><div class="small" id="cd"></div>
+  <ol><li>Nyisd meg a telefonon a <b>SociaLock</b> appot.</li><li>Menü → <b>Gép összekötése</b>.</li><li><b>Kód beolvasása</b>, vagy írd be a fenti 6 számjegyet.</li></ol>
+</div>
+<div id="v-ok" hidden>
+  <p id="justlinked" hidden style="font-weight:700;color:#059669">✓ Összekötve.</p>
+  <span class="pill" id="pill"></span><p id="win" style="margin:10px 0 0"></p>
+  <p class="small" id="sync"></p>
+</div>
+<p class="err" id="err" hidden></p>
+</div><script src="qrcode.js"></script><script src="popup.js"></script></body></html>
