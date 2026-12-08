@@ -232,6 +232,34 @@ function zip1(string $name, string $data): string {
     return $local . $data . $central . $end;
 }
 
+
+// ---- v0.7: telepítés egy beillesztett paranccsal (letöltési figyelmeztetések nélkül) ----
+// Win+R → powershell -c "irm app.socialock.hu/v2.php?i=KÓD|iex"  → ez a rövid indító letölti a telepítőt és rendszergazdaként futtatja.
+if (isset($_GET['i']) || $r === 'ps') {
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['i'] ?? $_GET['c'] ?? '')));
+    $p = strlen($code) === 8 ? rjson("$DATA/pair/$code.json") : null;
+    header('Content-Type: text/plain; charset=utf-8');
+    if (!$p || $p['exp'] < time()) {
+        http_response_code(200);
+        echo "Write-Host ''; Write-Host 'A kód lejárt (10 percig érvényes). Nyisd meg újra a gépen a socialock.hu/gep oldalt, és olvasd be az új kódot.' -ForegroundColor Yellow; Read-Host 'Nyomj Entert'";
+        exit;
+    }
+    if (isset($_GET['i'])) {
+        $u = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'app.socialock.hu') . strtok($_SERVER['REQUEST_URI'] ?? '/v2.php', '?') . '?r=ps&c=' . $code;
+        echo "\$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\r\n"
+           . "\$f=Join-Path \$env:TEMP 'SociaLock-telepito.ps1'\r\n"
+           . "Write-Host 'SociaLock: a telepítő letöltése...' -ForegroundColor Cyan\r\n"
+           . "Invoke-WebRequest -UseBasicParsing -Uri '$u' -OutFile \$f\r\n"
+           . "Write-Host 'Kattints az Igen gombra a megjelenő ablakban.' -ForegroundColor Cyan\r\n"
+           . "Start-Process powershell -Verb RunAs -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"' + \$f + '\"')\r\n";
+        exit;
+    }
+    $core = @file_get_contents(__DIR__ . '/SociaLock-telepito.ps1.tpl');
+    if ($core === false) { echo "Write-Host 'Hiba: a telepítő hiányzik a szerverről.'; Read-Host"; exit; }
+    echo "\xEF\xBB\xBF" . "\$env:SL_CODE='$code'\r\n" . str_replace("\n", "\r\n", str_replace("\r\n", "\n", preg_replace('/^\xEF\xBB\xBF/', '', $core)));
+    exit;
+}
+
 if ($r === 'win' && $m === 'GET') {
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['c'] ?? '')));
     $p = strlen($code) === 8 ? rjson("$DATA/pair/$code.json") : null;
