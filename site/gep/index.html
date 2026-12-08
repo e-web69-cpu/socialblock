@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gép összekötése | SociaLock</title><meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico">
+<style>body{margin:0;background:linear-gradient(180deg,#eef4ff,#f2fbf7);color:#111827;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.top{display:flex;align-items:center;gap:10px;justify-content:center;padding:22px 0 0}.top a{color:#111827;text-decoration:none;font-weight:800;font-size:22px}
+.card{background:#fff;max-width:600px;margin:18px auto 40px;border-radius:20px;box-shadow:0 10px 40px rgba(30,64,175,.12);padding:24px 18px}
+#slg-qr svg{display:block}</style></head><body>
+<div class="top"><a href="https://socialock.hu/">SociaLock</a></div>
+<div class="card">
+<!-- socialock.hu/gep – a gép összekötése a telefonnal (v1.14). WordPress „Egyéni HTML” blokkba kerül. Az inline JS-ben nincs && (a WP elrontaná). -->
+<div id="slg" style="max-width:560px;margin:0 auto;padding:8px 4px 32px;font-family:inherit;text-align:center">
+  <h1 style="font-size:28px;margin:8px 0 6px">Gép összekötése</h1>
+  <p style="font-size:18px;margin:0 0 22px">Így a gépen is ugyanakkor tilt, mint a telefonon.</p>
+
+  <div id="slg-wait">
+    <div id="slg-qr" style="display:inline-block;background:#fff;padding:10px;border-radius:12px;min-height:180px;min-width:180px"></div>
+    <div id="slg-code" style="font:700 44px/1.2 ui-monospace,Consolas,monospace;letter-spacing:6px;margin:14px 0 4px">······</div>
+    <div id="slg-exp" style="font-size:14px;opacity:.75;margin-bottom:18px">&nbsp;</div>
+    <ol style="text-align:left;font-size:16px;line-height:1.55;margin:0 auto;max-width:460px;padding-left:22px">
+      <li>A telefonon nyisd meg a SociaLockot: <b>☰ → Számítógép</b>.</li>
+      <li>Koppints a <b>„Kód beolvasása”</b> gombra, és olvasd be ezt a QR-kódot – vagy válaszd a <b>„Kód beírása”</b> gombot, és írd be a 6 számjegyet.</li>
+      <li>Ezen az oldalon megjelenik a letöltés gomb. Futtasd a letöltött telepítőt, és engedélyezd a rendszergazdai jogot.</li>
+    </ol>
+    <p id="slg-status" style="font-size:15px;margin:18px 0 0;opacity:.8">Várakozás a telefonra…</p>
+  </div>
+
+  <div id="slg-done" style="display:none">
+    <p style="font-size:20px;font-weight:700;margin:6px 0 14px">✓ A telefon összekötötte a gépet.</p>
+    <a id="slg-dl" href="#" style="display:inline-block;background:#2f6bff;color:#fff;font-size:18px;font-weight:700;padding:14px 26px;border-radius:12px;text-decoration:none">Telepítő letöltése (Windows)</a>
+    <p style="font-size:15px;line-height:1.5;margin:16px auto 0;max-width:460px;text-align:left">Nyisd meg a letöltött zip-fájlt, és indítsd el benne a <b>SociaLock-telepito.bat</b> fájlt. A telepítés után az asztalon a <b>„SociaLock állapot”</b> ikon mutatja, mit lát a gép. A letöltés 10 percig érvényes.</p>
+  </div>
+
+  <p id="slg-err" style="display:none;color:#c62828;font-size:15px;margin-top:16px"></p>
+  <button id="slg-new" type="button" style="display:none;margin-top:12px;font-size:16px;padding:10px 18px;border-radius:10px;border:1px solid #888;background:transparent;cursor:pointer">Új kód kérése</button>
+  <p style="font-size:13px;opacity:.65;margin-top:28px">A számítógépes modul Windows 10/11-en működik, és ingyenes.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(function () {
+  var API = 'https://app.socialock.hu/v2.php';
+  var st = { code: '', token: '', exp: 0, timer: null, tick: null };
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).style.display = on ? '' : 'none'; }
+  function err(msg) { $('slg-err').textContent = msg; show('slg-err', !!msg); show('slg-new', !!msg); }
+  function stop() { if (st.timer) clearInterval(st.timer); if (st.tick) clearInterval(st.tick); st.timer = null; st.tick = null; }
+  function countdown() {
+    var left = Math.max(0, Math.round(st.exp - Date.now() / 1000));
+    var m = Math.floor(left / 60), s = left % 60;
+    $('slg-exp').textContent = left > 0 ? ('A kód még ' + m + ':' + (s < 10 ? '0' : '') + s + ' percig érvényes.') : 'A kód lejárt.';
+    if (left <= 0) { stop(); err('A kód lejárt. Kérj újat.'); }
+  }
+  function poll() {
+    fetch(API + '?r=pcpoll&c=' + st.code + '&t=' + encodeURIComponent(st.token), { cache: 'no-store' })
+      .then(function (r) { if (r.status === 410) { stop(); err('A kód lejárt. Kérj újat.'); return null; } return r.json(); })
+      .then(function (j) {
+        if (!j) return;
+        if (j.linked) {
+          stop();
+          $('slg-dl').href = j.download;
+          show('slg-wait', false); show('slg-done', true); err('');
+        }
+      })
+      .catch(function () { $('slg-status').textContent = 'Nincs kapcsolat a szerverrel, próbálkozom…'; });
+  }
+  function start() {
+    stop(); err(''); show('slg-done', false); show('slg-wait', true);
+    $('slg-code').textContent = '······'; $('slg-qr').innerHTML = ''; $('slg-status').textContent = 'Várakozás a telefonra…';
+    fetch(API + '?r=pcstart', { method: 'POST', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.code) { err('Most nem sikerült kódot kérni. Próbáld újra pár perc múlva.'); return; }
+        st.code = j.code; st.token = j.token; st.exp = Date.now() / 1000 + j.expires_in;
+        $('slg-code').textContent = j.code.slice(0, 3) + ' ' + j.code.slice(3);
+        if (window.qrcode) {
+          var q = qrcode(0, 'M'); q.addData('https://socialock.hu/gep#kod=' + j.code); q.make();
+          $('slg-qr').innerHTML = q.createSvgTag(6, 0);
+        } else { $('slg-qr').style.display = 'none'; }
+        countdown();
+        st.tick = setInterval(countdown, 1000);
+        st.timer = setInterval(poll, 3000);
+      })
+      .catch(function () { err('Most nem sikerült kódot kérni. Ellenőrizd az internetkapcsolatot.'); });
+  }
+  $('slg-new').addEventListener('click', start);
+  start();
+})();
+</script>
+
+</div></body></html>
