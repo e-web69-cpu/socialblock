@@ -80,3 +80,18 @@ for out in ('dist/SociaLock_windows_modul.zip', 'site/wp/SociaLock_windows_modul
         z.writestr('uninstall.bat', rb('uninstall.bat'))
         z.writestr('OLVASSEL.txt', b'\xef\xbb\xbf' + readme.encode('utf-8'))
 print('ok', len(bat), 'bytes')
+
+# ---- v0.6: .exe telepítő (NSIS) ----
+import subprocess, shutil
+EXE = os.path.join(W, 'exe')
+with open(os.path.join(EXE, 'core-built.ps1'), 'wb') as f:
+    f.write(b'\xef\xbb\xbf' + core.replace('\r\n', '\n').replace('\n', '\r\n').encode('utf-8'))  # BOM: a PowerShell 5 így olvassa helyesen az ékezeteket
+if shutil.which('makensis'):
+    subprocess.run(['makensis', '-V2', 'telepito.nsi'], cwd=EXE, check=True)
+    exe = open(os.path.join(EXE, 'SociaLock-telepito.exe'), 'rb').read()
+    open(os.path.join(ROOT, 'dist', 'SociaLock-telepito.exe'), 'wb').write(exe)
+    with open(os.path.join(ROOT, 'server', 'SociaLock-telepito.exe.b64'), 'w') as f:
+        f.write(base64.b64encode(exe).decode('ascii'))
+    print('exe ok', len(exe), 'bytes')
+else:
+    print('makensis nincs telepítve: az .exe kimarad')

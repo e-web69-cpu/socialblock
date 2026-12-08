@@ -18,8 +18,10 @@ exit /b
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.Security
-$Host.UI.RawUI.WindowTitle = 'SociaLock telepítő'
-function Fail($msg) { Write-Host ''; Write-Host $msg -ForegroundColor Red; Read-Host 'Nyomj Entert a bezáráshoz'; exit 1 }
+try { $Host.UI.RawUI.WindowTitle = 'SociaLock telepítő' } catch { }
+$GUI = ("$env:SL_GUI" -eq '1')
+try { Start-Transcript -Path (Join-Path $env:TEMP 'SociaLock-telepito.log') -Force | Out-Null } catch { }
+function Fail($msg) { if ($GUI) { Write-Output "HIBA: $msg"; exit 1 }; Write-Host ''; Write-Host $msg -ForegroundColor Red; Read-Host 'Nyomj Entert a bezáráshoz'; exit 1 }
 
 $dir = Join-Path $env:ProgramData 'SociaLock'
 New-Item -ItemType Directory -Force $dir | Out-Null
@@ -29,12 +31,15 @@ Write-Host ''; Write-Host 'SociaLock Windows-modul telepítése' -ForegroundColo
 function Normalize([string]$s) { return ($s -replace '[^A-Za-z0-9]', '').ToUpper() }
 
 $code = "$env:SL_CODE".Trim()
+# v0.6: az .exe telepítő a saját fájlnevéből olvassa a kódot (SociaLock-telepito-KÓD.exe)
+if (-not $code -and ("$env:SL_EXE" -match 'telepito-([A-Za-z0-9]{8})')) { $code = $Matches[1].ToUpper() }
 if ($code -notmatch '^[A-Z0-9]{8}$') { $code = '' }
 if ($code) {
   Write-Host "Párosítókód a letöltésből: $($code.Substring(0,4))-$($code.Substring(4))"
 } else {
   Write-Host 'Add meg a telefonos appban kapott 8 karakteres kódot'
   Write-Host '(SociaLock app: ☰ → Számítógép (Windows) → Csak kód). A kötőjel elhagyható.'
+  if ($GUI) { Fail 'A telepítő nem tartalmaz kódot. Nyisd meg újra a gépen a socialock.hu/gep oldalt, és onnan töltsd le.' }
   $code = Normalize (Read-Host 'Párosítókód')
   if ($code.Length -ne 8) { Fail 'A kódnak 8 karakteresnek kell lennie. Futtasd újra a telepítőt.' }
 }
@@ -84,4 +89,4 @@ Write-Host 'Kész. A gép mostantól a telefonod tiltási idősávját követi.'
 Write-Host 'Az idősávot és a tiltott appokat/oldalakat továbbra is a telefonon állítod.'
 Write-Host 'Az asztalon a „SociaLock állapot” ikon mutatja, mit lát a gép (AKTÍV/INAKTÍV, idősáv).'
 Write-Host "Eltávolítás: $dir\uninstall.bat (tiltási időszakban nem lehet)."
-Read-Host 'Nyomj Entert a bezáráshoz'
+if (-not $GUI) { Read-Host 'Nyomj Entert a bezáráshoz' }

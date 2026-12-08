@@ -244,6 +244,16 @@ if ($r === 'win' && $m === 'GET') {
             . '☰ → Számítógép (Windows) → Gép összekötése.</p></body>';
         exit;
     }
+    // v0.6: egyfájlos .exe; a kód a fájlnévben (SociaLock-telepito-KÓD.exe), a telepítő onnan olvassa.
+    $b64 = @file_get_contents(__DIR__ . '/SociaLock-telepito.exe.b64');
+    if ($b64 !== false && ($_GET['f'] ?? '') !== 'zip') {
+        $exe = base64_decode(preg_replace('/\s+/', '', $b64));
+        header('Content-Type: application/vnd.microsoft.portable-executable');
+        header('Content-Disposition: attachment; filename="SociaLock-telepito-' . $code . '.exe"');
+        header('Content-Length: ' . strlen($exe));
+        echo $exe;
+        exit;
+    }
     $tpl = @file_get_contents(__DIR__ . '/SociaLock-telepito.tpl');
     if ($tpl === false) out(500, ['error' => 'installer missing']);
     // A szerkesztő (ISPmanager) LF-re alakíthatja a sablont; a cmd-nek CRLF kell.
