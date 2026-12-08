@@ -17,6 +17,10 @@
  *   POST ?r=claim   body {code}       → {read}                     (eszközönként új olvasókulcs)
  *   GET  ?r=win&c=CODE                → zip: egyfájlos Windows-telepítő a kóddal (a kódot NEM használja fel)
  *   POST ?r=delete  X-Key: master     → fiók és összes kulcsa törölve
+ * v1.14 – fordított összekötés (a gép mutat kódot, a telefon beolvassa):
+ *   POST ?r=pcstart                   → {code (6 számjegy), token, expires_in}   (socialock.hu/gep oldal; CORS)
+ *   GET  ?r=pcpoll&c=KÓD&t=TOKEN      → {linked:false} | {linked:true, download}  (a telepítő linkje, 10 percig)
+ *   POST ?r=pclink  X-Key: master     body {code} → {ok:true}                     (a telefon köti a fiókjához)
  */
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
@@ -35,7 +39,7 @@ const ACCOUNT_TTL = 30 * 86400;
 const PAIR_ALPHA = 'ACDEFHJKMNPRTWXY3479';
 
 $DATA = dirname(__DIR__) . '/socialock-private/v2';
-foreach (['accounts', 'keys', 'pair', 'rl'] as $d) { if (!is_dir("$DATA/$d")) @mkdir("$DATA/$d", 0700, true); }
+foreach (['accounts', 'keys', 'pair', 'rl', 'pcpair'] as $d) { if (!is_dir("$DATA/$d")) @mkdir("$DATA/$d", 0700, true); }
 
 function out(int $code, array $body): void { http_response_code($code); echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 function rjson(string $f): ?array { if (!is_file($f)) return null; $j = json_decode((string)file_get_contents($f), true); return is_array($j) ? $j : null; }
@@ -258,6 +262,53 @@ if ($r === 'delete' && $m === 'POST') {
     out(200, ['ok' => true]);
 }
 
+
+// ---- v1.14: fordított összekötés ----
+function cors(): void {
+    $o = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if (in_array($o, ['https://socialock.hu', 'https://www.socialock.hu'], true)) { header("Access-Control-Allow-Origin: $o"); header('Vary: Origin'); }
+}
+if (in_array($r, ['pcstart', 'pcpoll'], true)) { cors(); if ($m === 'OPTIONS') { header('Access-Control-Allow-Methods: GET, POST'); out(204, []); } }
+
+if ($r === 'pcstart' && $m === 'POST') {
+    $ipf = "$DATA/rl/pc-" . hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . date('Y-m-d')) . '.json';
+    $rl = rjson($ipf) ?? ['n' => 0];
+    if ($rl['n'] >= 40) out(429, ['error' => 'too many requests']);
+    $rl['n']++; wjson($ipf, $rl);
+    for ($i = 0; $i < 20; $i++) { $code = sprintf('%06d', random_int(0, 999999)); if (!is_file("$DATA/pcpair/$code.json")) break; }
+    $tok = newkey();
+    wjson("$DATA/pcpair/$code.json", ['tok' => khash($tok), 'exp' => time() + PAIR_TTL, 'acct' => null, 'pair' => null, 'tries' => 0]);
+    out(200, ['code' => $code, 'token' => $tok, 'expires_in' => PAIR_TTL]);
+}
+
+if ($r === 'pcpoll' && $m === 'GET') {
+    $code = preg_replace('/\D/', '', (string)($_GET['c'] ?? ''));
+    $s = strlen($code) === 6 ? rjson("$DATA/pcpair/$code.json") : null;
+    if (!$s || !hash_equals($s['tok'], khash((string)($_GET['t'] ?? '')))) out(404, ['error' => 'unknown']);
+    if ($s['exp'] < time() && empty($s['pair'])) { @unlink("$DATA/pcpair/$code.json"); out(410, ['error' => 'expired']); }
+    if (empty($s['pair'])) out(200, ['linked' => false, 'expires_at' => $s['exp']]);
+    $base = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'app.socialock.hu') . strtok($_SERVER['REQUEST_URI'] ?? '/v2.php', '?');
+    out(200, ['linked' => true, 'download' => $base . '?r=win&c=' . $s['pair']]);
+}
+
+if ($r === 'pclink' && $m === 'POST') {
+    [$k, $a] = auth($DATA, ['master']);
+    // próbálkozás-korlát fiókonként: 10 / 10 perc
+    $t = array_values(array_filter((array)($a['pclink_tries'] ?? []), fn($x) => $x > time() - 600));
+    if (count($t) >= 10) out(429, ['error' => 'too many tries']);
+    $t[] = time(); $a['pclink_tries'] = $t; wjson("$DATA/accounts/{$a['id']}.json", $a);
+    $code = preg_replace('/\D/', '', (string)(body()['code'] ?? ''));
+    $f = "$DATA/pcpair/$code.json";
+    $s = strlen($code) === 6 ? rjson($f) : null;
+    if (!$s || $s['exp'] < time() || !empty($s['pair'])) out(404, ['error' => 'code expired or unknown']);
+    $alpha = PAIR_ALPHA; $pc = ''; for ($i = 0; $i < 8; $i++) $pc .= $alpha[random_int(0, strlen($alpha) - 1)];
+    wjson("$DATA/pair/$pc.json", ['acct' => $a['id'], 'exp' => time() + PAIR_TTL]);
+    $s['acct'] = $a['id']; $s['pair'] = $pc; $s['exp'] = time() + PAIR_TTL;
+    wjson($f, $s);
+    out(200, ['ok' => true]);
+}
+
 // lejárt párosítókódok takarítása
+foreach (glob("$DATA/pcpair/*.json") ?: [] as $f) { $x = rjson($f); if (!$x || $x['exp'] < time()) @unlink($f); }
 foreach (glob("$DATA/pair/*.json") ?: [] as $f) { $x = rjson($f); if (!$x || $x['exp'] < time()) @unlink($f); }
 out(404, ['error' => 'unknown route']);

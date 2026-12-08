@@ -36,4 +36,19 @@ Küldd ide: <b>info@socialock.hu</b>, vagy válaszolj a tesztelői meghívóra.<
     <string name="status_active_word">AKTÍV</string>
     <string name="status_inactive_word">INAKTÍV</string>
     <string name="pc_status_line">Gép: utoljára %1$s · %2$s · sáv: %3$s</string>
+    <!-- v1.14: fordított gép-összekötés -->
+    <string name="pc_v14_lead">Így a gépen is ugyanakkor tilt, mint a telefonon.</string>
+    <string name="pc_v14_steps">1. A Windows-gépen nyisd meg ezt az oldalt: socialock.hu/gep\n\n2. Ott megjelenik egy QR-kód és egy 6 jegyű kód. Koppints itt a „Kód beolvasása” gombra, vagy a „Kód beírása” gombbal írd be a számokat.\n\n3. A gépen megjelenik a letöltés gomb: töltsd le és futtasd a telepítőt.</string>
+    <string name="pc_v14_scan">Kód beolvasása</string>
+    <string name="pc_v14_type">Kód beírása</string>
+    <string name="pc_v14_accept">Elfogadom</string>
+    <string name="pc_v14_type_title">A gépen látható kód</string>
+    <string name="pc_v14_type_msg">Írd be a socialock.hu/gep oldalon látható 6 számjegyet.</string>
+    <string name="pc_v14_link">Összekötés</string>
+    <string name="pc_v14_six_digits">A kód 6 számjegyből áll.</string>
+    <string name="pc_v14_bad_qr">Ez nem a SociaLock gépes kódja. Olvasd be a socialock.hu/gep oldalon látható QR-kódot.</string>
+    <string name="pc_v14_ok">Kész! A gépen most megjelenik a „Telepítő letöltése” gomb. Töltsd le, és futtasd a telepítőt.</string>
+    <string name="pc_v14_unknown">Ez a kód lejárt vagy hibás. A gépen kérj új kódot, és próbáld újra.</string>
+    <string name="pc_v14_too_many">Túl sok próbálkozás. Várj 10 percet.</string>
+    <string name="pc_v14_failed">Nem sikerült összekötni. Van internet a telefonon?</string>
 </resources>

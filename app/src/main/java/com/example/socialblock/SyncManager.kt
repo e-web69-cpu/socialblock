@@ -85,6 +85,18 @@ object SyncManager {
         }
     }
 
+    /** v1.14: a gépen (socialock.hu/gep) mutatott 6 jegyű kód hozzákötése ehhez a fiókhoz. Eredmény: HTTP-kód (0 = nincs kapcsolat). */
+    fun linkPcAsync(ctx: Context, code: String, done: (Int) -> Unit) {
+        val key = p(ctx).getString(K_KEY, null)
+        val app = ctx.applicationContext
+        if (key.isNullOrBlank() || !isV2(ctx)) { done(401); return }
+        thread(name = "socialock-pclink") {
+            val res = try { post("$BASE_V2?r=pclink", key, JSONObject().put("code", code).toString()).first } catch (e: Exception) { 0 }
+            if (res == 200) syncBlocking(app)
+            ui(app) { done(res) }
+        }
+    }
+
     /** v1.13: a gépen megnyitható link, amely a kóddal kitöltött Windows-telepítőt tölti le (a kódot nem használja fel). */
     fun installerLink(code: String): String = "$BASE_V2?r=win&c=$code"
 

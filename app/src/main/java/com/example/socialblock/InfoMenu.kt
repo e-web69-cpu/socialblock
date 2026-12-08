@@ -76,7 +76,7 @@ object InfoMenu {
     private const val PC_LINK = "https://raw.githubusercontent.com/e-web69-cpu/socialblock/main/dist/SociaLock_windows_modul.zip"
 
     private fun showPcDialog(activity: Activity) {
-        if (SyncManager.isV2(activity)) { showPcDialogV2(activity); return }
+        if (SyncManager.isV2(activity) || !SyncManager.hasKey(activity)) { showPcDialogV3(activity); return }
         val pad = (20 * activity.resources.displayMetrics.density).toInt()
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
         box.addView(TextView(activity).apply { setText(R.string.pc_steps) })
@@ -111,39 +111,91 @@ object InfoMenu {
     }
 
     /**
-     * v1.13: egylépéses párosítás. A „Gép összekötése” gomb linket küld; a gépen megnyitva olyan telepítő
-     * töltődik le, amelybe a kód már bele van írva. A „Csak kód” a régi, begépeléses út (weboldalas letöltéshez).
+     * v1.14: fordított összekötés. A gépen a socialock.hu/gep oldal mutat egy QR-kódot és egy 6 jegyű kódot,
+     * a telefon ezt beolvassa vagy bekéri, és a fiókjához köti. Linkmegosztás nincs.
      */
-    private fun showPcDialogV2(activity: Activity) {
+    private fun showPcDialogV3(activity: Activity) {
         val pad = (20 * activity.resources.displayMetrics.density).toInt()
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
-        box.addView(TextView(activity).apply { setText(R.string.pc_steps_v3) })
+        box.addView(TextView(activity).apply { setText(R.string.pc_v14_lead); textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        box.addView(TextView(activity).apply { setText(R.string.pc_v14_steps); setPadding(0, pad / 2, 0, 0) })
+        SyncManager.pcStatusText(activity)?.let { st -> box.addView(TextView(activity).apply { text = st; setPadding(0, pad / 2, 0, 0); alpha = 0.75f }) }
         AlertDialog.Builder(activity)
             .setTitle(R.string.pc_menu_title)
             .setView(android.widget.ScrollView(activity).apply { addView(box) })
-            .setPositiveButton(R.string.pc_connect) { _, _ ->
-                SyncManager.requestPairCode(activity) { code ->
-                    if (code == null) {
-                        android.widget.Toast.makeText(activity, R.string.pc_code_failed, android.widget.Toast.LENGTH_LONG).show()
-                    } else {
-                        val link = SyncManager.installerLink(code)
-                        activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, activity.getString(R.string.pc_link_subject))
-                            putExtra(Intent.EXTRA_TEXT, activity.getString(R.string.pc_link_text, link))
-                        }, activity.getString(R.string.pc_connect)))
-                    }
-                }
-            }
-            .setNeutralButton(R.string.pc_code_only) { _, _ ->
-                SyncManager.requestPairCode(activity) { code ->
-                    if (code == null) {
-                        android.widget.Toast.makeText(activity, R.string.pc_code_failed, android.widget.Toast.LENGTH_LONG).show()
-                    } else showCode(activity, code)
+            .setPositiveButton(R.string.pc_v14_scan) { _, _ -> ensureSync(activity) { scanPcCode(activity) } }
+            .setNeutralButton(R.string.pc_v14_type) { _, _ -> ensureSync(activity) { typePcCode(activity) } }
+            .setNegativeButton(R.string.sync_cancel, null)
+            .show()
+    }
+
+    /** Ha még nincs szinkron, egy elfogadással bekapcsolja (névtelen fiók), majd folytatja. */
+    private fun ensureSync(activity: Activity, then: () -> Unit) {
+        if (SyncManager.hasKey(activity) && SyncManager.isV2(activity) && SyncManager.hasConsent(activity)) { then(); return }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.sync_dialog_title)
+            .setMessage(R.string.sync_consent)
+            .setPositiveButton(R.string.pc_v14_accept) { _, _ ->
+                SyncManager.setConsent(activity, true)
+                if (SyncManager.hasKey(activity) && SyncManager.isV2(activity)) { SyncManager.syncIfNeeded(activity, force = true); then() }
+                else SyncManager.registerAsync(activity) { ok ->
+                    if (ok) { SyncManager.syncIfNeeded(activity, force = true); then() }
+                    else android.widget.Toast.makeText(activity, R.string.sync_register_failed, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton(R.string.sync_cancel, null)
             .show()
+    }
+
+    private fun scanPcCode(activity: Activity) {
+        try {
+            val opts = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE).build()
+            com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(activity, opts).startScan()
+                .addOnSuccessListener { bc ->
+                    val code = Regex("(\\d{6})(?!.*\\d)").find(bc.rawValue ?: "")?.groupValues?.get(1)
+                    if (code == null) android.widget.Toast.makeText(activity, R.string.pc_v14_bad_qr, android.widget.Toast.LENGTH_LONG).show()
+                    else linkPc(activity, code)
+                }
+                .addOnFailureListener { typePcCode(activity) }
+        } catch (_: Throwable) { typePcCode(activity) }
+    }
+
+    private fun typePcCode(activity: Activity) {
+        val pad = (20 * activity.resources.displayMetrics.density).toInt()
+        val input = EditText(activity).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+            textSize = 30f; letterSpacing = 0.3f; gravity = android.view.Gravity.CENTER
+            typeface = android.graphics.Typeface.MONOSPACE
+            setHint("000000")
+        }
+        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0); addView(input) }
+        val d = AlertDialog.Builder(activity)
+            .setTitle(R.string.pc_v14_type_title)
+            .setMessage(R.string.pc_v14_type_msg)
+            .setView(box)
+            .setPositiveButton(R.string.pc_v14_link) { _, _ ->
+                val c = input.text.toString().filter { it.isDigit() }
+                if (c.length == 6) linkPc(activity, c)
+                else android.widget.Toast.makeText(activity, R.string.pc_v14_six_digits, android.widget.Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(R.string.sync_cancel, null)
+            .create()
+        d.show(); showKeyboard(d, input)
+    }
+
+    private fun linkPc(activity: Activity, code: String) {
+        SyncManager.linkPcAsync(activity, code) { res ->
+            val msg = when (res) {
+                200 -> R.string.pc_v14_ok
+                404 -> R.string.pc_v14_unknown
+                429 -> R.string.pc_v14_too_many
+                else -> R.string.pc_v14_failed
+            }
+            if (res == 200) AlertDialog.Builder(activity).setTitle(R.string.pc_menu_title).setMessage(msg).setPositiveButton(android.R.string.ok, null).show()
+            else android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     /** A kód nagy, fix szélességű betűkkel, 4+4 tagolással – könnyen olvasható és begépelhető. */

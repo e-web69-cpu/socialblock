@@ -11,8 +11,8 @@ android {
         applicationId = "hu.socialock.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
-        versionName = "1.13.3-beta"
+        versionCode = 38
+        versionName = "1.14.0-beta"
     }
 
     signingConfigs {
@@ -54,4 +54,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    // v1.14: QR-beolvasás a Google Play-szolgáltatások beépített felületével (kameraengedély nélkül)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
