@@ -56,4 +56,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     // v1.14: QR-beolvasás a Google Play-szolgáltatások beépített felületével (kameraengedély nélkül)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // v1.14: frissítés felajánlása megnyitáskor (Play In-App Updates)
+    implementation("com.google.android.play:app-update:2.1.0")
 }

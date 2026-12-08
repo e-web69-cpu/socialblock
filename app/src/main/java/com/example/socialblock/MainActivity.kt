@@ -18,6 +18,25 @@ import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
 
+    // v1.14: ha a Playen újabb verzió van, megnyitáskor felajánlja a frissítést (a Play saját ablakában)
+    private val updateLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { }
+    private var updateChecked = false
+    private fun checkPlayUpdate() {
+        if (updateChecked) return
+        updateChecked = true
+        try {
+            val mgr = com.google.android.play.core.appupdate.AppUpdateManagerFactory.create(this)
+            mgr.appUpdateInfo.addOnSuccessListener { info ->
+                val type = com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE
+                if (info.updateAvailability() == com.google.android.play.core.install.model.UpdateAvailability.UPDATE_AVAILABLE) {
+                    if (info.isUpdateTypeAllowed(type)) {
+                        try { mgr.startUpdateFlowForResult(info, updateLauncher, com.google.android.play.core.appupdate.AppUpdateOptions.newBuilder(type).build()) } catch (_: Throwable) {}
+                    }
+                }
+            }
+        } catch (_: Throwable) {}
+    }
+
     private val CURATED_PACKAGES = listOf(
         "com.facebook.katana",
         "com.instagram.android",
@@ -144,6 +163,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        checkPlayUpdate()
         refreshPermissionState()
         refreshLockState()
         SyncManager.syncIfNeeded(this)
