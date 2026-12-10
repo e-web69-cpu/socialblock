@@ -25,6 +25,15 @@ trap { if ($GUI) { Write-Output "HIBA: $($_.Exception.Message)"; exit 1 }; Write
 function Fail($msg) { if ($GUI) { Write-Output "HIBA: $msg"; exit 1 }; Write-Host ''; Write-Host $msg -ForegroundColor Red; Read-Host 'Nyomj Entert a bezáráshoz'; exit 1 }
 
 $dir = Join-Path $env:ProgramData 'SociaLock'
+# Újratelepítés / újrapárosítás: az előző telepítés a mappát lezárta (Rendszergazdák: csak olvasás),
+# ezért előbb leállítjuk az ügynököt, visszavesszük a mappát és a benne lévő fájlokat, és írási jogot adunk.
+if (Test-Path $dir) {
+  try { Stop-ScheduledTask -TaskName 'SociaLock Agent' -ErrorAction SilentlyContinue } catch { }
+  & takeown.exe /F $dir /A 2>&1 | Out-Null
+  & takeown.exe /F (Join-Path $dir '*') /A 2>&1 | Out-Null
+  & icacls.exe $dir /grant '*S-1-5-32-544:(OI)(CI)F' /T /C /Q 2>&1 | Out-Null
+  Get-ChildItem $dir -File -Force -ErrorAction SilentlyContinue | ForEach-Object { try { $_.IsReadOnly = $false } catch { } }
+}
 New-Item -ItemType Directory -Force $dir | Out-Null
 Write-Host ''; Write-Host 'SociaLock Windows-modul telepítése' -ForegroundColor Cyan; Write-Host ''
 
@@ -39,8 +48,8 @@ if ($code) {
   Write-Host "Párosítókód a letöltésből: $($code.Substring(0,4))-$($code.Substring(4))"
 } else {
   Write-Host 'Add meg a telefonos appban kapott 8 karakteres kódot'
-  Write-Host '(SociaLock app: ☰ → Számítógép (Windows) → Csak kód). A kötőjel elhagyható.'
-  if ($GUI) { Fail 'A telepítő nem tartalmaz kódot. Nyisd meg újra a gépen a socialock.hu/gep oldalt, és onnan töltsd le.' }
+  Write-Host '(SociaLock app: ☰ → Saját gép szinkron → Csak kód). A kötőjel elhagyható.'
+  if ($GUI) { Fail 'A telepítő nem tartalmaz kódot. Nyisd meg újra a gépen a socialock.hu/szinkron oldalt, és onnan töltsd le.' }
   $code = Normalize (Read-Host 'Párosítókód')
   if ($code.Length -ne 8) { Fail 'A kódnak 8 karakteresnek kell lennie. Futtasd újra a telepítőt.' }
 }
