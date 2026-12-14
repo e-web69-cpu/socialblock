@@ -24,7 +24,9 @@ object InfoMenu {
     fun show(activity: Activity, anchor: View) {
         val popup = PopupMenu(activity, anchor)
         items.forEachIndexed { i, (title, _) -> popup.menu.add(0, i, i, title) }
-        popup.menu.add(0, items.size, items.size, R.string.sync_menu_title)
+        // v1.15.3: a szinkron beállításai a „Saját gép szinkron” alatt vannak; külön menüpont csak akkor,
+        // ha az éles (szinkron nélküli) buildben egy korábbi bétából bekapcsolva maradt (kikapcsolás/adattörlés).
+        if (!BuildConfig.PC_SYNC && SyncManager.hasConsent(activity)) popup.menu.add(0, items.size, items.size, R.string.sync_menu_title)
         popup.menu.add(0, items.size + 1, items.size + 1, R.string.sites_menu_title)
         popup.menu.add(0, items.size + 2, items.size + 2, if (BuildConfig.PC_SYNC) R.string.pc_menu_title else R.string.pc_soon_menu)
         popup.menu.add(0, items.size + 3, items.size + 3, R.string.website_menu_title)
@@ -144,13 +146,22 @@ object InfoMenu {
         box.addView(TextView(activity).apply { setText(R.string.pc_v14_lead); textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
         box.addView(TextView(activity).apply { setText(R.string.pc_v14_steps); setPadding(0, pad / 2, 0, 0) })
         SyncManager.pcStatusText(activity)?.let { st -> box.addView(TextView(activity).apply { text = st; setPadding(0, pad / 2, 0, 0); alpha = 0.75f }) }
-        AlertDialog.Builder(activity)
+        // v1.15.3: a régi „Szinkron (szerver)” menüpont helyett innen érhető el a kikapcsolás és az adattörlés.
+        val settingsLink = if (SyncManager.hasConsent(activity)) TextView(activity).apply {
+            setText(R.string.pc_sync_settings_link)
+            setTextColor(0xFF2D65F8.toInt())
+            setPadding(0, pad, 0, pad / 2)
+            box.addView(this)
+        } else null
+        val dlg = AlertDialog.Builder(activity)
             .setTitle(R.string.pc_menu_title)
             .setView(android.widget.ScrollView(activity).apply { addView(box) })
             .setPositiveButton(R.string.pc_v14_scan) { _, _ -> ensureSync(activity) { scanPcCode(activity) } }
             .setNeutralButton(R.string.pc_v14_type) { _, _ -> ensureSync(activity) { typePcCode(activity) } }
             .setNegativeButton(R.string.sync_cancel, null)
-            .show()
+            .create()
+        settingsLink?.setOnClickListener { dlg.dismiss(); showSyncDialog(activity) }
+        dlg.show()
     }
 
     /** Ha még nincs szinkron, egy elfogadással bekapcsolja (névtelen fiók), majd folytatja. */
