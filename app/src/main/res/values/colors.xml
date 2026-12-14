@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+      <color name="menu_icon">#2D65F8</color>
+      <color name="status_active_text">#E0435E</color>
       <color name="bg_dark">#F8F9FA</color>
       <color name="surface">#FFFFFF</color>
       <color name="surface_alt">#F3F4F6</color>

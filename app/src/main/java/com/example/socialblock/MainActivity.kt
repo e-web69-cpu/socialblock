@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity() {
         val active = ScheduleManager.isBlockingActiveNow(this) && !ScheduleManager.isTemporarilyUnlocked(this)
         binding.textHeaderStatus.text = getString(if (active) R.string.status_active else R.string.status_inactive)
         binding.textHeaderStatus.setTextColor(
-            androidx.core.content.ContextCompat.getColor(this, if (active) R.color.danger else R.color.accent)
+            androidx.core.content.ContextCompat.getColor(this, if (active) R.color.status_active_text else R.color.accent)
         )
         binding.textHeaderStatus.setBackgroundResource(if (active) R.drawable.bg_status_on else R.drawable.bg_status_off)
     }
