@@ -14,6 +14,8 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- v1.16 béta: a Segítő esti kérdései -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- v1.13: QUERY_ALL_PACKAGES helyett csak az indítható appokat és a tárcsázókat látjuk (Play-szabály). -->
     <queries>
         <intent>
@@ -77,6 +79,16 @@
         </service>
 
         <!-- Device Admin: nehezebbé teszi az app eltávolítását / a service kikapcsolását -->
+        <!-- v1.16 béta: Segítő (saját WebView) és esti kérdések -->
+        <activity
+            android:name=".SegitoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+        <receiver
+            android:name=".SegitoReminderReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".HeartbeatAlarmReceiver"
             android:exported="false" />

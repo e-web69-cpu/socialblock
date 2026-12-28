@@ -31,7 +31,10 @@ object InfoMenu {
         popup.menu.add(0, items.size + 2, items.size + 2, if (BuildConfig.PC_SYNC) R.string.pc_menu_title else R.string.pc_soon_menu)
         popup.menu.add(0, items.size + 3, items.size + 3, R.string.website_menu_title)
         popup.menu.add(0, items.size + 4, items.size + 4, R.string.update_menu_title)
+        // v1.16 (csak béta): Segítő
+        if (Segito.enabled) popup.menu.add(0, items.size + 5, items.size + 5, R.string.segito_menu_title)
         popup.setOnMenuItemClickListener { item ->
+            if (item.itemId == items.size + 5) { Segito.showDialog(activity); return@setOnMenuItemClickListener true }
             if (item.itemId == items.size + 4) {
                 // v1.14: a Play Áruház SociaLock-oldala, ott a „Frissítés” gomb
                 val pkg = activity.packageName

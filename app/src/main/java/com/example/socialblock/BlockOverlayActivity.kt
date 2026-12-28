@@ -41,6 +41,10 @@ class BlockOverlayActivity : AppCompatActivity() {
             startActivity(Intent(this, UnlockFlowActivity::class.java))
         }
 
+        // v1.16 (csak béta): „Sóvárgok most” – a Segítő a saját WebView-ban nyílik
+        binding.buttonSegito.visibility = if (Segito.enabled) android.view.View.VISIBLE else android.view.View.GONE
+        binding.buttonSegito.setOnClickListener { Segito.open(this, "m=sovargok") }
+
         binding.buttonGoHome.setOnClickListener {
             val homeIntent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)

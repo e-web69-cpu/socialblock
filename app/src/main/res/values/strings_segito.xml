@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="segito_menu_title">Segítő (prémium, béta)</string>
+    <string name="segito_dialog_body">Esti kísérő a nehéz percekre, a saját szabályaid szerint. Prémium kóddal használható, 18 év felett. Önsegítő eszköz, nem terápia. Krízisben: 116-123.</string>
+    <string name="segito_remind_label">Esti kérdések 17:00–20:30, félóránként („Hányas most?”)</string>
+    <string name="segito_open">Megnyitás</string>
+    <string name="segito_save">Mentés</string>
+    <string name="segito_channel">Esti kérdések</string>
+    <string name="segito_notif_title">Hányas most?</string>
+    <string name="segito_notif_text">Egy szám 1–10 között elég.</string>
+    <string name="segito_now_button">Sóvárgok most</string>
+</resources>

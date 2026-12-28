@@ -195,6 +195,20 @@
             android:layout_height="wrap_content" />
 
         <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/buttonSegito"
+            android:text="@string/segito_now_button"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            android:textColor="@color/text_button_outline"
+            android:minHeight="52dp"
+            android:stateListAnimator="@null"
+            android:background="@drawable/bg_button_outline"
+            android:layout_marginTop="14dp"
+            android:visibility="gone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/buttonRequestUnlock"
             android:text="@string/request_unlock"
             android:textAllCaps="false"

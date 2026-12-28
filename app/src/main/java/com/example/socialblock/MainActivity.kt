@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
             binding.textHeroVersion.text = "v" + vn.removeSuffix("-beta").substringBeforeLast(".") + if (vn.endsWith("-beta")) " BETA" else ""
         } catch (_: Exception) {}
         EdgeToEdge.apply(this)
+        Segito.scheduleNext(this) // v1.16 béta: esti kérdések újraütemezése (újraindítás után is)
 
         styleHero()
         playEntranceAnimation()

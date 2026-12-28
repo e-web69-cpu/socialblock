@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2D65F8">
+<title>Napló</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--blue:#2D65F8;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f6f8fc;--me:#2D65F8;--red:#E0435E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{display:flex;flex-direction:column;height:100dvh;max-width:640px;margin:0 auto}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;flex:1;font-weight:650}
+.ib{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;font-size:14px;color:var(--ink);cursor:pointer}
+.ib.red{color:var(--red);border-color:#f5c2cc}
+#log{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:85%;padding:9px 12px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:var(--me);color:#fff;border-bottom-right-radius:5px}
+.m.a{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px}
+.m.s{align-self:center;background:transparent;color:var(--mut);font-size:13px;text-align:center}
+.m.c{align-self:stretch;background:#fff4f6;border:1px solid #f5c2cc;color:#7a1830}
+.time{font-size:11px;opacity:.6;display:block;margin-top:2px}
+.quick{padding:8px 10px 4px;background:#fff;border-top:1px solid var(--line)}
+.nums{display:flex;gap:5px;overflow-x:auto;padding-bottom:6px}
+.nums button{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-weight:600;font-size:15px;cursor:pointer}
+.nums button:hover{border-color:var(--blue);color:var(--blue)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:6px}
+.acts button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;font-size:14px;cursor:pointer}
+.acts .now{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+form.send{display:flex;gap:8px;padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#fff}
+form.send textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;max-height:120px}
+form.send button{border:0;background:var(--blue);color:#fff;border-radius:14px;padding:0 16px;font-weight:600;font-size:15px}
+#timer{display:none;align-items:center;gap:10px;padding:8px 12px;background:#eef3ff;border-top:1px solid var(--line);font-weight:600}
+#timer span{flex:1}
+.gate{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:12px}
+.gate h2{margin:0 0 4px;font-size:22px}
+.gate p{margin:0;color:var(--mut)}
+.gate input[type=text]{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;letter-spacing:1px;text-transform:uppercase}
+.gate label{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink)}
+.gate button{border:0;background:var(--blue);color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:600}
+.err{color:var(--red);font-size:14px;min-height:1em}
+#menu{display:none;position:absolute;right:12px;top:56px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,.12);z-index:5;overflow:hidden}
+#menu button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:11px 16px;font-size:15px;cursor:pointer}
+#menu button:hover{background:var(--bg)}
+.typing{align-self:flex-start;color:var(--mut);font-size:14px;padding:4px 8px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <h1>Napló</h1>
+    <a class="ib red" href="tel:116123" title="Lelki Elsősegély, ingyenes, éjjel-nappal">116-123</a>
+    <button class="ib" id="close" title="Gyorszárás">✕</button>
+    <button class="ib" id="menuBtn" aria-label="Menü">☰</button>
+  </header>
+  <div id="menu">
+    <button data-a="log">Mai napló letöltése</button>
+    <button data-a="clear">Beszélgetés törlése</button>
+    <button data-a="logout">Kilépés</button>
+  </div>
+
+  <section class="gate" id="gate">
+    <h2>Segítő</h2>
+    <p>Add meg a prémium kódodat. Ez a kísérő önsegítő eszköz, nem terápia és nem kezelés. Az üzeneteid a SociaLock szerverére és az MI-szolgáltatóhoz kerülnek, hogy válaszolni tudjon.</p>
+    <input type="text" id="lic" autocomplete="off" placeholder="KÓD">
+    <label><input type="checkbox" id="adult"> Elmúltam 18 éves, és elfogadom, hogy egy MI-vel beszélek.</label>
+    <div class="err" id="gerr"></div>
+    <button id="enter">Belépés</button>
+  </section>
+
+  <div id="log" hidden></div>
+  <div id="timer"><span id="tleft">10:00</span><button class="ib" id="tstop">Leállít</button></div>
+  <div class="quick" id="quick" hidden>
+    <div class="nums" id="nums"></div>
+    <div class="acts">
+      <button class="now" data-say="Sóvárgok most.">Sóvárgok most</button>
+      <button id="delay">Halasztás 10 perc</button>
+      <button data-say="Most jobb, köszönöm.">Most jobb</button>
+    </div>
+  </div>
+  <form class="send" id="send" hidden>
+    <textarea id="txt" rows="1" placeholder="Írj ide…"></textarea>
+    <button>Küld</button>
+  </form>
+</div>
+<script>
+const API = 'https://app.socialock.hu/segito.php';
+const S = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}} };
+const $ = id => document.getElementById(id);
+let lic = S.get('sl_lic') || '';
+let hist = []; try { hist = JSON.parse(S.get('sl_hist') || '[]') } catch(e) { hist = [] }
+let busy = false;
+
+function save(){ S.set('sl_hist', JSON.stringify(hist.slice(-80))) }
+function hm(t){ const d = new Date(t||Date.now()); return d.toLocaleTimeString('hu-HU',{hour:'2-digit',minute:'2-digit'}) }
+function bubble(role, text, t, cls){
+  const d = document.createElement('div');
+  d.className = 'm ' + (cls || (role==='user'?'u':'a'));
+  d.textContent = text;
+  if (role !== 'sys') { const s = document.createElement('span'); s.className='time'; s.textContent = hm(t); d.appendChild(s) }
+  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
+}
+function render(){ $('log').innerHTML=''; if(!hist.length) bubble('sys','Írj egy számot 1–10 között, vagy azt, ami most van.',0,'s'); hist.forEach(m=>bubble(m.role,m.content,m.t,m.crisis?'c':null)) }
+
+async function call(path, opt){
+  const r = await fetch(API + path, Object.assign({headers:{'X-Lic':lic,'Content-Type':'application/json'}}, opt||{}));
+  let j = {}; try { j = await r.json() } catch(e) {}
+  return {status:r.status, j};
+}
+
+function showChat(){ $('gate').hidden=true; ['log','quick','send'].forEach(i=>$(i).hidden=false); render(); handleParams() }
+function showGate(msg){ $('gate').hidden=false; ['log','quick','send'].forEach(i=>$(i).hidden=true); $('gerr').textContent=msg||'' }
+
+$('enter').onclick = async () => {
+  const v = $('lic').value.trim().toUpperCase();
+  if (!v) return showGate('Add meg a kódot.');
+  if (!$('adult').checked) return showGate('A Segítő csak 18 év felett használható.');
+  lic = v;
+  try {
+    const {status, j} = await call('?r=check');
+    if (status === 200 && j.ok) { S.set('sl_lic', lic); S.set('sl_adult','1'); showChat() }
+    else showGate('Ez a kód nem érvényes.');
+  } catch(e) { showGate('Nincs kapcsolat. Próbáld újra.') }
+};
+
+async function send(text){
+  text = text.trim(); if (!text || busy) return;
+  busy = true;
+  hist.push({role:'user', content:text, t:Date.now()}); save(); bubble('user', text);
+  const ty = document.createElement('div'); ty.className='typing'; ty.textContent='…'; $('log').appendChild(ty);
+  try {
+    const msgs = hist.filter(m=>m.role==='user'||m.role==='assistant').slice(-30).map(m=>({role:m.role, content:m.content}));
+    const {status, j} = await call('?r=chat', {method:'POST', body:JSON.stringify({messages:msgs})});
+    ty.remove();
+    if (status === 200 && j.reply) { hist.push({role:'assistant', content:j.reply, t:Date.now(), crisis:!!j.crisis}); save(); bubble('assistant', j.reply, 0, j.crisis?'c':null) }
+    else if (status === 401) { S.del('sl_lic'); showGate('A kód már nem érvényes.') }
+    else if (j.error === 'ai_not_configured') bubble('sys','A Segítő válaszai még nincsenek bekapcsolva. Az üzeneted elmentettük.',0,'s');
+    else if (status === 429) bubble('sys','Mára elérted a keretet. Ha most nehéz: 116-123.',0,'s');
+    else bubble('sys','Most nem sikerült választ kapni. Próbáld újra egy perc múlva.',0,'s');
+  } catch(e) { ty.remove(); bubble('sys','Nincs kapcsolat. Próbáld újra.',0,'s') }
+  busy = false;
+}
+
+$('send').onsubmit = e => { e.preventDefault(); const t=$('txt').value; $('txt').value=''; send(t) };
+$('txt').addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); $('send').requestSubmit() } });
+for (let i=1;i<=10;i++){ const b=document.createElement('button'); b.textContent=i; b.onclick=()=>send(String(i)); $('nums').appendChild(b) }
+document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>send(b.dataset.say));
+
+// halasztás-stopper
+let tEnd=0, tInt=null;
+function tick(){ const s=Math.max(0,Math.round((tEnd-Date.now())/1000)); $('tleft').textContent='Halasztás: '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); if(!s){ stopT(); send('Lejárt a 10 perc halasztás.') } }
+function stopT(){ clearInterval(tInt); tInt=null; $('timer').style.display='none'; S.del('sl_tend') }
+function startT(end){ tEnd=end; S.set('sl_tend',String(end)); $('timer').style.display='flex'; tick(); tInt=setInterval(tick,1000) }
+$('delay').onclick = () => { if (!tInt) { startT(Date.now()+600000); send('Halasztást indítottam, 10 perc.') } };
+$('tstop').onclick = stopT;
+const savedT = +(S.get('sl_tend')||0); if (savedT > Date.now()) startT(savedT);
+
+// menü, gyorszárás
+$('menuBtn').onclick = () => { const m=$('menu'); m.style.display = m.style.display==='block'?'none':'block' };
+document.addEventListener('click', e => { if (!e.target.closest('#menu,#menuBtn')) $('menu').style.display='none' });
+$('close').onclick = () => { location.replace('https://www.google.com/') };
+$('menu').onclick = async e => {
+  const a = e.target.dataset.a; $('menu').style.display='none';
+  if (a==='log') { const {j}=await call('?r=log'); const txt=(j.rows||[]).map(r=>r.t.slice(11,16)+' '+(r.who==='user'?'Én':'Segítő')+': '+r.text).join('\n'); const bl=new Blob([txt||'(üres)'],{type:'text/plain'}); const u=URL.createObjectURL(bl); const l=document.createElement('a'); l.href=u; l.download='naplo-'+(j.date||'')+'.txt'; l.click(); }
+  if (a==='clear' && confirm('Törlöd a beszélgetést ezen a telefonon és a szerveren is?')) { hist=[]; save(); render(); try{await call('?r=forget',{method:'POST'})}catch(e){} }
+  if (a==='logout') { S.del('sl_lic'); lic=''; showGate() }
+};
+
+// az appból érkező linkek: ?m=sovargok, ?q=szam
+let paramsDone=false;
+function handleParams(){
+  if (paramsDone) return; paramsDone=true;
+  const p = new URLSearchParams(location.search);
+  if (p.get('m')==='sovargok') send('Sóvárgok most.');
+  if (p.get('q')==='szam') bubble('sys','Hányas most, 1–10?',0,'s');
+  if (p.has('m')||p.has('q')) history.replaceState(null,'',location.pathname);
+}
+
+if (lic && S.get('sl_adult')==='1') showChat(); else showGate();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
