@@ -85,6 +85,9 @@ foreach (array_slice((array)($b['messages'] ?? []), -30) as $m) {
     $role = ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
     $c = trim(mb_substr((string)($m['content'] ?? ''), 0, 2000));
     if ($c === '') continue;
+    // v2: az üzenet ideje a modellnek (a felületen nem látszik)
+    $mt = (int)($m['t'] ?? 0);
+    if ($mt > 1000000000000) $c = '[' . date('H:i', intdiv($mt, 1000)) . '] ' . $c;
     if ($msgs && end($msgs)['role'] === $role) { $msgs[count($msgs) - 1]['content'] .= "\n" . $c; continue; }
     $msgs[] = ['role' => $role, 'content' => $c];
 }
@@ -119,7 +122,22 @@ $base = is_file("$DATA/base_prompt.md") ? (string)file_get_contents("$DATA/base_
 $prof = is_file("$DATA/profiles/$uid.md") ? (string)file_get_contents("$DATA/profiles/$uid.md") : '';
 $days = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
 $now = date('Y-m-d H:i') . ', ' . $days[(int)date('w')];
-$system = $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).";
+// v2: a felület állapota (futó halasztás) – a szerver is megjegyzi, hogy a Segítő lássa
+$sf = "$DATA/usage/state-$uid.json";
+$st = rjson($sf) ?? [];
+if (isset($b['state']) && is_array($b['state'])) {
+    $ds = (int)($b['state']['delay_start'] ?? 0); $dm = (int)($b['state']['delay_min'] ?? 0);
+    if ($ds > 0 && $dm > 0) { $st = ['delay_start' => intdiv($ds, 1000), 'delay_min' => $dm]; wjson($sf, $st); }
+    elseif (!empty($b['state']['clear'])) { $st = []; wjson($sf, $st); }
+}
+$stateTxt = 'Nincs futó halasztás.';
+if (!empty($st['delay_start'])) {
+    $end = $st['delay_start'] + $st['delay_min'] * 60; $left = $end - time();
+    $stateTxt = $left > 0
+        ? sprintf('Halasztás fut: %s-kor indult, %d perc, %s-kor jár le, még %d:%02d van hátra. A felület visszaszámlál; a lejáratkor magától szól. Addig ne kérdezd a számot, csak ha ő ír.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end), intdiv($left, 60), $left % 60)
+        : sprintf('A legutóbbi halasztás %s-kor indult (%d perc) és %s-kor lejárt.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end));
+}
+$system = $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).\nAz üzenetek elején szögletes zárójelben az elküldés ideje áll.\nA felület állapota: $stateTxt";
 
 $payload = [
     'model' => $model,

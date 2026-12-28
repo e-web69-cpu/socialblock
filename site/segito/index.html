@@ -151,8 +151,9 @@ async function send(text){
   hist.push({role:'user', content:text, t:Date.now()}); save(); bubble('user', text);
   const ty = document.createElement('div'); ty.className='typing'; ty.textContent='…'; $('log').appendChild(ty);
   try {
-    const msgs = hist.filter(m=>m.role==='user'||m.role==='assistant').slice(-30).map(m=>({role:m.role, content:m.content}));
-    const {status, j} = await call('?r=chat', {method:'POST', body:JSON.stringify({messages:msgs})});
+    const msgs = hist.filter(m=>m.role==='user'||m.role==='assistant').slice(-30).map(m=>({role:m.role, content:m.content, t:m.t}));
+    const dm=+(S.get('sl_tmin')||0); const state = (tEnd && dm) ? {delay_start: tEnd - dm*60000, delay_min: dm} : (window._clearDelay ? {clear:true} : {}); window._clearDelay=false;
+    const {status, j} = await call('?r=chat', {method:'POST', body:JSON.stringify({messages:msgs, state})});
     ty.remove();
     if (status === 200 && j.reply) { hist.push({role:'assistant', content:j.reply, t:Date.now(), crisis:!!j.crisis}); save(); bubble('assistant', j.reply, 0, j.crisis?'c':null) }
     else if (status === 401) { S.del('sl_lic'); showGate('A kód már nem érvényes.') }
@@ -176,7 +177,7 @@ function startT(end){ tEnd=end; S.set('sl_tend',String(end)); $('timer').style.d
 $('delay').onclick = () => { if (tInt) return; $('sheet').hidden=false; $('dmin').value=''; setTimeout(()=>$('dmin').focus(),50) };
 $('dcancel').onclick = () => { $('sheet').hidden=true };
 $('dgo').onclick = () => { const m=Math.round(+$('dmin').value); if(!(m>=1&&m<=600)){ $('dmin').focus(); return } $('sheet').hidden=true; S.set('sl_tmin',String(m)); startT(Date.now()+m*60000); send('Halasztást indítottam, '+m+' perc.') };
-$('tstop').onclick = stopT;
+$('tstop').onclick = () => { stopT(); tEnd=0; window._clearDelay=true; send('Leállítottam a halasztást.') };
 const savedT = +(S.get('sl_tend')||0); if (savedT > Date.now()) startT(savedT);
 
 // menü, gyorszárás
