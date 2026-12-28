@@ -29,6 +29,9 @@ header h1{font-size:17px;margin:0;flex:1;font-weight:650}
 .bottom{background:#fff;border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .acts button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 8px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+.act{display:flex;flex-direction:column;gap:4px}
+.act small{font-size:12px;color:var(--mut);text-align:center;line-height:1.25}
+.act button{width:100%}
 .acts .now{background:var(--blue);color:#fff;border-color:var(--blue)}
 form.send{display:flex;align-items:flex-end;gap:8px;border:1.5px solid var(--line);border-radius:22px;padding:5px 5px 5px 14px;background:#fff}
 form.send:focus-within{border-color:var(--blue)}
@@ -84,8 +87,8 @@ form.send button{flex:0 0 auto;width:40px;height:40px;border:0;background:var(--
   <div id="timer"><span id="tleft">10:00</span><button class="ib" id="tstop">Leállít</button></div>
   <div class="bottom" id="quick" hidden>
     <div class="acts">
-      <button class="now" data-say="Most innék.">Most innék</button>
-      <button id="delay">Halasztás…</button>
+      <div class="act"><small>Erős a késztetés, segítség kell</small><button class="now" data-say="Most innék.">Most innék</button></div>
+      <div class="act"><small>Nem most döntök, kivárom</small><button id="delay">Halasztás…</button></div>
     </div>
     <form class="send" id="send">
       <textarea id="txt" rows="1" placeholder="Hányas most? 0–10, vagy írd le…"></textarea>
