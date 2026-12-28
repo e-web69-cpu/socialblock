@@ -7,6 +7,6 @@
     <string name="segito_save">Mentés</string>
     <string name="segito_channel">Esti kérdések</string>
     <string name="segito_notif_title">Hányas most?</string>
-    <string name="segito_notif_text">Egy szám 1–10 között elég.</string>
+    <string name="segito_notif_text">Egy szám 0–10 között elég.</string>
     <string name="segito_now_button">Sóvárgok most</string>
 </resources>
