@@ -62,7 +62,7 @@ if ($uid === '') out(500, ['error' => 'bad_uid']);
 
 $r = (string)($_GET['r'] ?? '');
 
-if ($r === 'check') out(200, ['ok' => true, 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady]);
+if ($r === 'check') out(200, ['ok' => true, 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady, 'has_profile' => is_file("$DATA/profiles/$uid.md")]);
 
 if ($r === 'log') {
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d'] ?? '')) ? $_GET['d'] : date('Y-m-d');
@@ -119,7 +119,16 @@ if ($mu['usd'] >= (float)($cfg['monthly_usd_cap'] ?? 10)) out(429, ['error' => '
 
 // --- rendszerprompt: közös alap + a felhasználó profilja + aktuális idő
 $base = is_file("$DATA/base_prompt.md") ? (string)file_get_contents("$DATA/base_prompt.md") : '';
-$prof = is_file("$DATA/profiles/$uid.md") ? (string)file_get_contents("$DATA/profiles/$uid.md") : '';
+$base .= is_file("$DATA/modszer.md") ? "\n\n" . (string)file_get_contents("$DATA/modszer.md") : '';
+$pf = "$DATA/profiles/$uid.md";
+$prof = is_file($pf) ? (string)file_get_contents($pf) : '';
+$onboarding = trim($prof) === '';
+if ($onboarding) {
+    $base .= "\n\n" . (is_file("$DATA/beallitas_prompt.md") ? (string)file_get_contents("$DATA/beallitas_prompt.md") : '');
+    $prof = '(Még nincs profil – beállító beszélgetés folyik.)';
+} else {
+    $base .= "\n\n# Profil módosítása\nHa a felhasználó kifejezetten kéri, hogy a profilja (cél, szabály, szín, mondat stb.) változzon, mondd el röviden, mit módosítasz, kérdezd meg, mehet-e, és igen esetén a válaszod VÉGÉRE tedd a teljes, frissített profilt <PROFIL>…</PROFIL> blokkban (ugyanabban a szerkezetben, csak a kért változással; a felhasználó ezt nem látja).";
+}
 $days = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
 $now = date('Y-m-d H:i') . ', ' . $days[(int)date('w')];
 // v2: a felület állapota (futó halasztás) – a szerver is megjegyzi, hogy a Segítő lássa
@@ -141,7 +150,7 @@ $system = $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHely
 
 $payload = [
     'model' => $model,
-    'max_tokens' => (int)($cfg['max_tokens'] ?? 600),
+    'max_tokens' => (int)($cfg['max_tokens'] ?? 600) + (str_contains($last, 'mentsd') || $onboarding ? 900 : 0),
     'system' => $system,
     'messages' => array_values($msgs),
 ];
@@ -168,6 +177,16 @@ if ($code !== 200 || !is_array($j)) {
 $reply = '';
 foreach ((array)($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $reply .= $blk['text'];
 $reply = trim($reply);
+// v3: profil mentése a válaszból (a felhasználó nem látja)
+if (preg_match('/<PROFIL>(.*?)<\/PROFIL>/s', $reply, $pm)) {
+    $newProf = trim($pm[1]);
+    if (mb_strlen($newProf) > 50) {
+        if (is_file($pf)) @copy($pf, $pf . '.' . date('Ymd-His') . '.bak');
+        file_put_contents($pf, $newProf . "\n", LOCK_EX);
+        logline($DATA, $uid, ['who' => 'system', 'text' => $onboarding ? 'Profil létrehozva' : 'Profil frissítve']);
+    }
+    $reply = trim(preg_replace('/<PROFIL>.*?<\/PROFIL>/s', '', $reply));
+}
 
 // --- elszámolás (becslés; az árak a config.json-ban felülírhatók, USD / millió token)
 $inTok = (int)($j['usage']['input_tokens'] ?? 0); $outTok = (int)($j['usage']['output_tokens'] ?? 0);

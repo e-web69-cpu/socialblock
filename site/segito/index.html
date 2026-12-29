@@ -140,7 +140,7 @@ $('enter').onclick = async () => {
   lic = v;
   try {
     const {status, j} = await call('?r=check');
-    if (status === 200 && j.ok) { S.set('sl_lic', lic); S.set('sl_adult','1'); showChat() }
+    if (status === 200 && j.ok) { S.set('sl_lic', lic); S.set('sl_adult','1'); showChat(); if (!j.has_profile && !hist.length) send('Szia, most kezdem.') }
     else showGate('Ez a kód nem érvényes.');
   } catch(e) { showGate('Nincs kapcsolat. Próbáld újra.') }
 };
