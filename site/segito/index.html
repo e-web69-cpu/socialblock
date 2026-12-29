@@ -33,7 +33,7 @@ header .plus svg{width:16px;height:16px;display:block}
 .m.c{align-self:stretch;background:#fff4f6;border:1px solid #f5c2cc;color:#7a1830}
 .time{font-size:11px;opacity:.6;display:block;margin-top:2px}
 .bottom{background:#fff;border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .acts button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 8px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
 .act{display:flex;flex-direction:column;gap:4px}
 .act small{font-size:12px;color:var(--mut);text-align:center;line-height:1.25}
@@ -43,7 +43,7 @@ form.send{display:flex;align-items:flex-end;gap:8px;border:1.5px solid var(--lin
 form.send:focus-within{border-color:var(--blue)}
 form.send textarea{flex:1;resize:none;border:0;outline:0;padding:8px 0;font:inherit;font-size:16px;max-height:120px;background:transparent}
 form.send button{flex:0 0 auto;width:40px;height:40px;border:0;background:var(--blue);color:#fff;border-radius:50%;font-size:18px;display:flex;align-items:center;justify-content:center}
-#timer{display:none;align-items:center;gap:10px;padding:8px 12px;background:#eef3ff;border-top:1px solid var(--line);font-weight:600}
+#timer{display:none!important;align-items:center;gap:10px;padding:8px 12px;background:#eef3ff;border-top:1px solid var(--line);font-weight:600}
 #timer span{flex:1}
 .gate{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:12px}
 .gate h2{margin:0 0 4px;font-size:22px}
@@ -65,6 +65,22 @@ form.send button{flex:0 0 auto;width:40px;height:40px;border:0;background:var(--
 .sheet input{width:90px;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:18px;text-align:center}
 .sheet .go{width:100%;border:0;background:var(--blue);color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:600}
 .sheet .cancel{width:100%;border:0;background:transparent;color:var(--mut);padding:10px;font-size:15px;margin-top:4px}
+.dash{background:#fff;border-top:1px solid var(--line);margin:8px -12px 0;padding:10px 12px 2px;border-radius:16px 16px 0 0;box-shadow:0 -6px 18px rgba(15,23,42,.05)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:2px}
+.tile{background:var(--bg);border-radius:12px;padding:8px 10px}
+.tile h4{margin:0 0 2px;font-size:10px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.big{font-size:21px;font-weight:800;line-height:1.15}.big small{font-size:12px;font-weight:600;color:var(--mut)}
+.bar{height:6px;background:#e3e8f1;border-radius:4px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;width:0;background:#22a06b}
+.timer{background:#eef3ff;border:1px solid #cfdcff}.timer .big{color:var(--blue)}.timer .bar i{background:var(--blue)}
+.wide{grid-column:1/-1}
+.strip{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:3px}
+.strip button{aspect-ratio:1;border-radius:4px;border:0;padding:0;background:#e3e8f1;cursor:pointer}
+.strip .zold,.cpick .z{background:#22a06b}.strip .kek,.cpick .k{background:#3b82f6}.strip .tars,.cpick .t{background:#a855f7}.strip .piros,.cpick .p{background:#E0435E}
+.strip .ma{outline:2px solid var(--ink);outline-offset:1px}
+.lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:3px;gap:6px}
+#tnSvg{display:block;width:100%;height:30px}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:8px 10px}
+.cpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}.cpick button{border:0;color:#fff;border-radius:12px;padding:12px;font-size:15px;font-weight:700}
 .typing{align-self:flex-start;color:var(--mut);font-size:14px;padding:4px 8px}
 </style>
 </head>
@@ -94,15 +110,29 @@ form.send button{flex:0 0 auto;width:40px;height:40px;border:0;background:var(--
   <div id="log" hidden></div>
   <div id="timer"><span id="tleft">10:00</span><button class="ib" id="tstop">Leállít</button></div>
   <div class="bottom" id="quick" hidden>
-    <div class="acts">
-      <div class="act"><small>Erős a késztetés, segítség kell</small><button class="now" data-say="Most innék.">Most innék</button></div>
-      <div class="act"><small>Nem most döntök, kivárom</small><button id="delay">Halasztás…</button></div>
-    </div>
     <form class="send" id="send">
       <textarea id="txt" rows="1" placeholder="Hányas most? 0–10, vagy írd le…"></textarea>
       <button aria-label="Küldés">➤</button>
     </form>
+    <div class="dash">
+      <div class="acts">
+        <div class="act"><small>Erős a késztetés, segítség kell</small><button class="now" data-say="Most innék.">Most innék</button></div>
+        <div class="act"><small id="dlbl">Nem most döntök, kivárom</small><button id="delay">Halasztás…</button></div>
+      </div>
+      <div class="grid">
+        <div class="tile" id="tWeek"><h4>Ezen a héten</h4><div class="big" id="wkBig">–</div><div class="bar"><i id="wkBar"></i></div></div>
+        <div class="tile timer" id="tTimer" hidden><h4>Halasztás</h4><div class="big" id="tmBig">–</div><div class="bar"><i id="tmBar"></i></div><div class="lbl"><span id="tmFrom"></span><span id="tmTo"></span></div></div>
+        <div class="tile"><h4>Ma este</h4><div class="big" id="tnBig">–</div><svg id="tnSvg" viewBox="0 0 100 40" preserveAspectRatio="none"></svg></div>
+        <div class="tile wide"><h4>Utolsó 14 nap</h4><div class="strip" id="strip"></div><div class="lbl"><span id="stFrom"></span><span id="stSum"></span><span>ma</span></div></div>
+        <div class="tile wide row" id="tWin"></div>
+      </div>
+    </div>
   </div>
+  <div class="sheet" id="daySheet" hidden><div class="box">
+    <h3 id="dayTitle">Milyen nap volt?</h3>
+    <div class="cpick"><button data-c="zold" class="z">zöld</button><button data-c="kek" class="k">kék</button><button data-c="tars" class="t">társasági</button><button data-c="piros" class="p">piros</button></div>
+    <button class="cancel" data-c="">Bejegyzés törlése</button><button class="cancel" id="dayCancel">Mégse</button>
+  </div></div>
 </div>
 <div class="sheet" id="sheet" hidden>
   <div class="box">
@@ -138,7 +168,7 @@ async function call(path, opt){
   return {status:r.status, j};
 }
 
-function showChat(){ $('gate').hidden=true; ['log','quick'].forEach(i=>$(i).hidden=false); render(); handleParams() }
+function showChat(){ $('gate').hidden=true; ['log','quick'].forEach(i=>$(i).hidden=false); render(); handleParams(); loadDash() }
 function showGate(msg){ $('gate').hidden=false; ['log','quick'].forEach(i=>$(i).hidden=true); $('gerr').textContent=msg||'' }
 
 $('enter').onclick = async () => {
@@ -169,7 +199,7 @@ async function send(text){
     else if (status === 429) bubble('sys','Mára elérted a keretet. Ha most nehéz: 116-123.',0,'s');
     else bubble('sys','Most nem sikerült választ kapni. Próbáld újra egy perc múlva.',0,'s');
   } catch(e) { ty.remove(); bubble('sys','Nincs kapcsolat. Próbáld újra.',0,'s') }
-  busy = false;
+  busy = false; loadDash();
 }
 
 $('send').onsubmit = e => { e.preventDefault(); const t=$('txt').value; $('txt').value=''; send(t) };
@@ -182,7 +212,7 @@ let tEnd=0, tInt=null;
 function tick(){ const s=Math.max(0,Math.round((tEnd-Date.now())/1000)); $('tleft').textContent='Halasztás: '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); if(!s){ stopT(); send('Lejárt a halasztás ('+(S.get('sl_tmin')||'?')+' perc).') } }
 function stopT(){ clearInterval(tInt); tInt=null; $('timer').style.display='none'; S.del('sl_tend') }
 function startT(end){ tEnd=end; S.set('sl_tend',String(end)); $('timer').style.display='flex'; tick(); tInt=setInterval(tick,1000) }
-$('delay').onclick = () => { if (tInt) return; $('sheet').hidden=false; $('dmin').value=''; setTimeout(()=>$('dmin').focus(),50) };
+$('delay').onclick = () => { if (tInt) { $('tstop').click(); return; } $('sheet').hidden=false; $('dmin').value=''; setTimeout(()=>$('dmin').focus(),50) };
 $('dcancel').onclick = () => { $('sheet').hidden=true };
 $('dgo').onclick = () => { const m=Math.round(+$('dmin').value); if(!(m>=1&&m<=600)){ $('dmin').focus(); return } $('sheet').hidden=true; S.set('sl_tmin',String(m)); startT(Date.now()+m*60000); send('Halasztást indítottam, '+m+' perc.') };
 $('tstop').onclick = () => { stopT(); tEnd=0; window._clearDelay=true; send('Leállítottam a halasztást.') };
@@ -198,6 +228,51 @@ $('menu').onclick = async e => {
   if (a==='clear' && confirm('Törlöd a beszélgetést ezen a telefonon és a szerveren is?')) { hist=[]; save(); render(); try{await call('?r=forget',{method:'POST'})}catch(e){} }
   if (a==='logout') { S.del('sl_lic'); lic=''; showGate() }
 };
+
+
+// --- v4: dashboard
+const CN={zold:'zöld',kek:'kék',tars:'🥂',piros:'piros'};
+let dash=null, pickDate=null;
+async function loadDash(){ try{ const {status,j}=await call('?r=dash'); if(status===200){ dash=j; drawDash() } }catch(e){} }
+function drawDash(){
+  if(!dash) return;
+  const w=dash.week, g=w.goal;
+  $('wkBig').innerHTML = g ? (w.green+'/'+g+' <small>zöld</small>') : (w.green+' <small>zöld nap</small>');
+  $('wkBar').style.width = g ? Math.min(100,Math.round(w.green/g*100))+'%' : '0';
+  const tn=dash.tonight||[];
+  if(tn.length){ const last=tn[tn.length-1].v, peak=Math.max(...tn.map(x=>x.v)); $('tnBig').innerHTML=last+' <small>most · csúcs '+peak+'</small>';
+    const n=tn.length, pts=tn.map((x,i)=>((n==1?100:i/(n-1)*100).toFixed(1))+','+(36-x.v*3.2).toFixed(1)).join(' ');
+    const col= last>=7?'#E0435E':'#2D65F8'; const lp=pts.split(' ').pop().split(',');
+    $('tnSvg').innerHTML='<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="'+lp[0]+'" cy="'+lp[1]+'" r="3" fill="'+col+'"/>';
+  } else { $('tnBig').innerHTML='– <small>még nincs szám</small>'; $('tnSvg').innerHTML=''; }
+  const st=$('strip'); st.innerHTML=''; const cnt={zold:0,kek:0,tars:0,piros:0};
+  dash.days.forEach((d,i)=>{ const b=document.createElement('button'); b.className=(d.c||'')+(i==13?' ma':''); b.title=d.d+(d.c?' – '+CN[d.c]:''); if(d.c) cnt[d.c]++; b.onclick=()=>openDay(d.d); st.appendChild(b) });
+  $('stFrom').textContent=new Date(dash.days[0].d).toLocaleDateString('hu-HU',{month:'short',day:'numeric'});
+  $('stSum').textContent=[cnt.zold&&cnt.zold+' zöld',cnt.kek&&cnt.kek+' kék',cnt.tars&&cnt.tars+' 🥂',cnt.piros&&cnt.piros+' piros'].filter(Boolean).join(' · ')||'koppints egy napra a bejegyzéshez';
+  drawWin();
+}
+function drawWin(){
+  const el=$('tWin'); if(!dash){el.textContent='';return}
+  let t='';
+  if(dash.win){ const [h,m]=dash.win.split(':').map(Number); const now=new Date(), end=new Date(); end.setHours(h,m,0,0); const diff=Math.round((end-now)/60000);
+    t = diff>0 ? '<span><b>'+dash.win+'</b> megnyert nap – még '+Math.floor(diff/60)+' ó '+(diff%60)+' p</span>' : '<span><b>'+dash.win+'</b> után – '+(dash.today?'a nap: <b>'+CN[dash.today]+'</b>':'milyen nap volt?')+'</span>';
+  } else t='<span>'+(dash.today?'Ma: <b>'+CN[dash.today]+'</b>':'Ma még nincs bejegyzés')+'</span>';
+  el.innerHTML=t+'<a href="#" id="dayNow" style="font-weight:700;color:var(--blue);text-decoration:none">Napló ›</a>';
+  $('dayNow').onclick=e=>{e.preventDefault(); openDay(dash.day_key)};
+}
+function openDay(d){ pickDate=d; $('dayTitle').textContent=new Date(d).toLocaleDateString('hu-HU',{month:'long',day:'numeric',weekday:'long'})+' – milyen nap volt?'; $('daySheet').hidden=false }
+$('dayCancel').onclick=()=>{$('daySheet').hidden=true};
+$('daySheet').querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{ $('daySheet').hidden=true; try{ await call('?r=day',{method:'POST',body:JSON.stringify({date:pickDate,c:b.dataset.c})}) }catch(e){} loadDash() });
+function drawTimer(){
+  const on=!!tInt; $('tWeek').hidden=on; $('tTimer').hidden=!on;
+  $('delay').textContent=on?'Leállítás':'Halasztás…'; $('dlbl').textContent=on?'Fut a halasztás':'Nem most döntök, kivárom';
+  if(on){ const dm=+(S.get('sl_tmin')||1), start=tEnd-dm*60000, left=Math.max(0,tEnd-Date.now()), s=Math.round(left/1000);
+    $('tmBig').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    $('tmBar').style.width=Math.round((Date.now()-start)/(dm*600))+'%';
+    $('tmFrom').textContent=new Date(start).toLocaleTimeString('hu-HU',{hour:'2-digit',minute:'2-digit'}); $('tmTo').textContent=new Date(tEnd).toLocaleTimeString('hu-HU',{hour:'2-digit',minute:'2-digit'}) }
+}
+setInterval(()=>{ drawTimer(); drawWin() },1000);
+setInterval(loadDash,60000);
 
 // az appból érkező linkek: ?m=sovargok, ?q=szam
 let paramsDone=false;

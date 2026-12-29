@@ -60,6 +60,13 @@ if (!$L || empty($L['active'])) { usleep(400000); out(401, ['error' => 'bad_lice
 $uid = preg_replace('/[^a-z0-9_-]/', '', (string)$L['uid']);
 if ($uid === '') out(500, ['error' => 'bad_uid']);
 
+
+// --- v4: napló (napok színe) és dashboard
+function days_file(string $DATA, string $uid): string { if (!is_dir("$DATA/days")) @mkdir("$DATA/days", 0700, true); return "$DATA/days/$uid.json"; }
+function day_key(): string { return (int)date('G') < 12 ? date('Y-m-d', strtotime('-1 day')) : date('Y-m-d'); } // délelőtt az előző napot zárja
+function prof_goal(string $prof): ?int { if (preg_match('/Heti c[ée]l[^\n]*?\n?[^\n]*?(\d+)\s*z[öo]ld/iu', $prof, $m)) return (int)$m[1]; if (preg_match('/heti\s+(\d+)\s*z[öo]ld/iu', $prof, $m)) return (int)$m[1]; return null; }
+function prof_win(string $prof): ?string { if (preg_match('/(\d{1,2})[:.](\d{2})\s*(?:=|–|-)?\s*megnyert/u', $prof, $m)) return sprintf('%02d:%02d', $m[1], $m[2]); if (preg_match('/(\d{1,2})-?kor\s+megnyert/u', $prof, $m)) return sprintf('%02d:00', $m[1]); return null; }
+
 $r = (string)($_GET['r'] ?? '');
 
 if ($r === 'check') out(200, ['ok' => true, 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady, 'has_profile' => is_file("$DATA/profiles/$uid.md")]);
@@ -69,6 +76,30 @@ if ($r === 'log') {
     $f = "$DATA/logs/$uid/$d.jsonl"; $rows = [];
     if (is_file($f)) foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $ln) { $j = json_decode($ln, true); if ($j) $rows[] = $j; }
     out(200, ['date' => $d, 'rows' => $rows]);
+}
+
+
+if ($r === 'day' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    $b = body(); $d = (string)($b['date'] ?? ''); $c = (string)($b['c'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || !in_array($c, ['zold', 'kek', 'tars', 'piros', ''], true)) out(400, ['error' => 'bad_day']);
+    $df = days_file($DATA, $uid); $D = rjson($df) ?? [];
+    if ($c === '') unset($D[$d]); else $D[$d] = ['c' => $c, 'note' => mb_substr((string)($b['note'] ?? ''), 0, 200), 'src' => 'kezi'];
+    wjson($df, $D); logline($DATA, $uid, ['who' => 'system', 'text' => "Nap: $d = " . ($c ?: 'törölve')]);
+    out(200, ['ok' => true]);
+}
+if ($r === 'dash') {
+    $D = rjson(days_file($DATA, $uid)) ?? [];
+    $prof = is_file("$DATA/profiles/$uid.md") ? (string)file_get_contents("$DATA/profiles/$uid.md") : '';
+    $days = [];
+    for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); $days[] = ['d' => $d, 'c' => $D[$d]['c'] ?? null]; }
+    $mon = date('Y-m-d', strtotime('monday this week')); $green = 0; $red = 0;
+    foreach ($D as $d => $v) if ($d >= $mon) { if ($v['c'] === 'zold') $green++; if ($v['c'] === 'piros') $red++; }
+    $tonight = []; $f = "$DATA/logs/$uid/" . date('Y-m-d') . '.jsonl';
+    if (is_file($f)) foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $ln) {
+        $j = json_decode($ln, true); if (!$j || ($j['who'] ?? '') !== 'user') continue;
+        if (preg_match('/^\s*(10|[0-9])\s*(?:[,.!]|$|\s)/u', (string)$j['text'], $m) && substr((string)$j['t'], 11, 2) >= '12') $tonight[] = ['t' => substr((string)$j['t'], 11, 5), 'v' => (int)$m[1]];
+    }
+    out(200, ['days' => $days, 'week' => ['green' => $green, 'red' => $red, 'goal' => prof_goal($prof)], 'tonight' => $tonight, 'win' => prof_win($prof), 'today' => $D[day_key()]['c'] ?? null, 'day_key' => day_key()]);
 }
 
 if ($r === 'forget') {
@@ -146,6 +177,9 @@ if (!empty($st['delay_start'])) {
         ? sprintf('Halasztás fut: %s-kor indult, %d perc, %s-kor jár le, még %d:%02d van hátra. A felület visszaszámlál; a lejáratkor magától szól. Addig ne kérdezd a számot, csak ha ő ír.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end), intdiv($left, 60), $left % 60)
         : sprintf('A legutóbbi halasztás %s-kor indult (%d perc) és %s-kor lejárt.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end));
 }
+$Dd = rjson(days_file($DATA, $uid)) ?? []; $dl = [];
+for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); if (isset($Dd[$d])) $dl[] = $d . ' ' . $days[(int)date('w', strtotime($d))] . ': ' . $Dd[$d]['c'] . (($Dd[$d]['note'] ?? '') !== '' ? ' – ' . $Dd[$d]['note'] : ''); }
+$base .= "\n\n# Napló (napok színe)\nAz utolsó 14 nap bejegyzései: " . ($dl ? "\n- " . implode("\n- ", $dl) : 'még nincs bejegyzés.') . "\nHa a felhasználó megmondja, milyen volt a nap (zöld / kék / társasági / piros), vagy a megnyert időpont után rákérdezel és válaszol, a válaszod VÉGÉRE tedd: <NAP>zold</NAP> (értékek: zold, kek, tars, piros), opcionálisan rövid megjegyzéssel: <NAP>zold|edzés után haza</NAP>. A felhasználó ezt nem látja; a szerver a " . day_key() . " naphoz írja. Ha a profilban van saját „megnyert nap” időpont, az után egyszer kérdezz rá a nap színére, ha még nincs bejegyezve; ha nincs ilyen időpont, akkor csak az este végén, amikor a felhasználó lezárja a beszélgetést, vagy másnap reggel.";
 $system = $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).\nAz üzenetek elején szögletes zárójelben az elküldés ideje áll.\nA felület állapota: $stateTxt";
 
 $payload = [

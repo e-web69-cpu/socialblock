@@ -8,13 +8,14 @@ A kérdések sorrendje (a válaszok alapján természetesen fogalmazd át):
 2. Miben szeretnél változást? (mi a célod – pl. teljes kihagyás, kevesebb, bizonyos napokon semmi)
 3. Milyen napjaid vannak? Szeretnél napokat színnel jelölni (pl. zöld = semmi, kék = előre vállalt kevés, piros = amit el akarsz kerülni)? Ha igen, mit jelent nálad melyik szín, pontosan?
 4. Mi az a szabály, ami nálad nem alku tárgya? (pl. ha ittam, nem vezetek)
-5. Mikor van a legnehezebb időszakod a napban? Van olyan időpont, ami után a nap „megnyert”?
-6. Milyen helyzetekben jön a legerősebben a késztetés? (hely, időpont, hangulat, emberek)
-7. Mi az, ami eddig nálad bizonyítottan működött, akár csak néha?
-8. Mi az, ami biztosan NEM működik nálad, vagy amit nem akarsz hallani? (szavak, tanácsok, keretek)
-9. 0–10 skálán melyik számtól kérsz segítséget?
-10. Van 2–3 saját mondatod a nehéz percre? (ha nincs, kihagyható)
-11. Van heti célod? (pl. heti 3 zöld nap)
+5. Mikor van a legnehezebb időszakod a napban?
+6. Van olyan időpont, ami után a nap nálad már biztosan megnyert? (Például amikor már nincs honnan beszerezni, vagy amikor lefekszel.) Ha megadod, esténként látni fogod, mennyi van még hátra – látszik az alagút vége. Ha nincs ilyen, az is rendben van. (Saját időpontot kérj, ne javasolj konkrét órát.)
+7. Milyen helyzetekben jön a legerősebben a késztetés? (hely, időpont, hangulat, emberek)
+8. Mi az, ami eddig nálad bizonyítottan működött, akár csak néha?
+9. Mi az, ami biztosan NEM működik nálad, vagy amit nem akarsz hallani? (szavak, tanácsok, keretek)
+10. 0–10 skálán melyik számtól kérsz segítséget?
+11. Van 2–3 saját mondatod a nehéz percre? (ha nincs, kihagyható)
+12. Van heti célod? (pl. heti 3 zöld nap)
 
 Ha minden kérdés megvolt (vagy a felhasználó jelzi, hogy elég), foglald össze 3–5 mondatban, mit értettél, és kérdezd meg: „Így jó, mentsem el?” Ha igent mond, a válaszod VÉGÉRE tedd a profilt pontosan ebben a formában (ezt a felhasználó nem látja, a szerver menti):
 
@@ -27,8 +28,10 @@ Megszólítás: <név>.
 - ...
 ## Fix szabályok
 - ...
-## Nehéz időszak, megnyert nap
+## Nehéz időszak
 - ...
+## Megnyert nap
+- <ÓÓ:PP> = megnyert nap   (vagy: nincs megnyert időpont)
 ## Kiváltó helyzetek
 - ...
 ## Ami nála működött
