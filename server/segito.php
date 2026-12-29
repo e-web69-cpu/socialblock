@@ -94,7 +94,7 @@ foreach (array_slice((array)($b['messages'] ?? []), -30) as $m) {
 while ($msgs && $msgs[0]['role'] !== 'user') array_shift($msgs);
 if (!$msgs || end($msgs)['role'] !== 'user') out(400, ['error' => 'no_user_message']);
 $last = end($msgs)['content'];
-logline($DATA, $uid, ['who' => 'user', 'text' => $last]);
+logline($DATA, $uid, ['who' => 'user', 'text' => preg_replace('/^\[\d{2}:\d{2}\] /', '', $last)]);
 
 // --- krízisszűrő: ilyenkor nem a modell válaszol
 $crisisWords = ['öngyilk', 'megölöm magam', 'meg akarok halni', 'nem akarok élni', 'véget vetek', 'végzek magammal', 'felvágom', 'túladagol', 'búcsúlevél'];
