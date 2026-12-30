@@ -97,7 +97,7 @@ if ($r === 'dash') {
     $tonight = []; $f = "$DATA/logs/$uid/" . date('Y-m-d') . '.jsonl';
     if (is_file($f)) foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $ln) {
         $j = json_decode($ln, true); if (!$j || ($j['who'] ?? '') !== 'user') continue;
-        if (preg_match('/^\s*(10|[0-9])\s*(?:[,.!]|$|\s)/u', (string)$j['text'], $m) && substr((string)$j['t'], 11, 2) >= '12') $tonight[] = ['t' => substr((string)$j['t'], 11, 5), 'v' => (int)$m[1]];
+        if (stripos((string)$j['text'], 'TESZT') === false && preg_match('/^\s*(10|[0-9])\s*(?:-?[eaáoóöő]s\b|\/\s*10|[,.!]|$|\s)/u', (string)$j['text'], $m) && substr((string)$j['t'], 11, 2) >= '12') $tonight[] = ['t' => substr((string)$j['t'], 11, 5), 'v' => (int)$m[1]];
     }
     out(200, ['days' => $days, 'week' => ['green' => $green, 'red' => $red, 'goal' => prof_goal($prof), 'has' => $has], 'terv' => $D[date('Y-m-d')]['terv'] ?? null, 'tonight' => $tonight, 'win' => prof_win($prof), 'today' => $D[day_key()]['c'] ?? null, 'day_key' => day_key()]);
 }
@@ -179,16 +179,17 @@ if (isset($b['state']) && is_array($b['state'])) {
 $stateTxt = 'Nincs futó halasztás.';
 if (!empty($st['delay_start'])) {
     $end = $st['delay_start'] + $st['delay_min'] * 60; $left = $end - time();
-    $stateTxt = $left > 0
-        ? sprintf('Halasztás fut: %s-kor indult, %d perc, %s-kor jár le, még %d:%02d van hátra. A felület visszaszámlál; a lejáratkor magától szól. Addig ne kérdezd a számot, csak ha ő ír.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end), intdiv($left, 60), $left % 60)
-        : ($left > -1800 ? sprintf('A legutóbbi halasztás %s-kor indult (%d perc) és %s-kor lejárt.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end)) : 'Nincs futó halasztás.');
+    if ($left > 0) $stateTxt = sprintf('Halasztás fut: %s-kor indult, %d perc, %s-kor jár le, még %d:%02d van hátra. A felület visszaszámlál; a lejáratkor magától szól. Addig ne kérdezd a számot, csak ha ő ír.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end), intdiv($left, 60), $left % 60);
+    else { $st = []; wjson($sf, $st); } // lejárt halasztás: nem kerül a modellhez, és töröljük
 }
 $Dd = rjson(days_file($DATA, $uid)) ?? []; $dl = [];
 for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); if (!empty($Dd[$d]['c'])) $dl[] = $d . ' ' . $days[(int)date('w', strtotime($d))] . ': ' . $Dd[$d]['c'] . (($Dd[$d]['note'] ?? '') !== '' ? ' – ' . $Dd[$d]['note'] : ''); }
 $tv = $Dd[date('Y-m-d')]['terv'] ?? '';
 $base .= "\n\n# Mai terv: " . ($tv !== '' ? $tv : 'még nincs.');
 $base .= "\n\n# Napló (napok színe)\nAz utolsó 14 nap bejegyzései: " . ($dl ? "\n- " . implode("\n- ", $dl) : 'még nincs bejegyzés.') . "\nHa a felhasználó megmondja, milyen volt a nap (zöld / kék / társasági / piros), vagy a megnyert időpont után rákérdezel és válaszol, a válaszod VÉGÉRE tedd: <NAP>zold</NAP> (értékek: zold, kek, tars, piros), opcionálisan rövid megjegyzéssel: <NAP>zold|edzés után haza</NAP>. A felhasználó ezt nem látja; a szerver a " . day_key() . " naphoz írja. Ha a profilban van saját „megnyert nap” időpont, az után egyszer kérdezz rá a nap színére, ha még nincs bejegyezve; ha nincs ilyen időpont, akkor csak az este végén, amikor a felhasználó lezárja a beszélgetést, vagy másnap reggel.";
-$system = $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).\nAz üzenetek elején szögletes zárójelben az elküldés ideje áll.\nA felület állapota: $stateTxt";
+$tf = "$DATA/profiles/$uid.tilto.json"; $T = rjson($tf) ?? ['lista' => [], 'regex' => []];
+$tiltoTxt = $T['lista'] ? "# EZEKET SOHA – a felhasználó tiltólistája (minden más szabály előtt)\n- " . implode("\n- ", $T['lista']) . "\nHa egy mondatod ezek közül bármelyikhez közel esik, ne írd le; válassz a felhasználó saját mondatai közül, vagy kérdezz.\n\n" : '';
+$system = $tiltoTxt . $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).\nAz üzenetek elején szögletes zárójelben az elküldés ideje áll.\nA felület állapota: $stateTxt";
 
 $payload = [
     'model' => $model,
@@ -196,29 +197,40 @@ $payload = [
     'system' => $system,
     'messages' => array_values($msgs),
 ];
-$ch = curl_init('https://api.anthropic.com/v1/messages');
-curl_setopt_array($ch, [
-    CURLOPT_POST => true,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT => 60,
-    CURLOPT_HTTPHEADER => [
-        'content-type: application/json',
-        'x-api-key: ' . $cfg['api_key'],
-        'anthropic-version: 2023-06-01',
-    ],
-    CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-]);
-$res = curl_exec($ch);
-$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
-$j = is_string($res) ? json_decode($res, true) : null;
+function call_ai(array $cfg, array $payload): array {
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60,
+        CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $cfg['api_key'], 'anthropic-version: 2023-06-01'],
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
+    $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $j = is_string($res) ? json_decode($res, true) : null; $txt = '';
+    if (is_array($j)) foreach ((array)($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $txt .= $blk['text'];
+    return [$code, $j, trim($txt)];
+}
+function tilto_hit(string $txt, array $T): ?string {
+    $plain = preg_replace('/<([A-Z_]+)[^>]*>.*?<\/\1>/su', '', $txt);
+    foreach ((array)($T['regex'] ?? []) as $rx) if (@preg_match('/' . str_replace('/', '\/', $rx) . '/iu', $plain, $m)) return $m[0];
+    return null;
+}
+[$code, $j, $reply] = call_ai($cfg, $payload);
 if ($code !== 200 || !is_array($j)) {
     logline($DATA, $uid, ['who' => 'system', 'text' => 'API hiba', 'http' => $code, 'type' => $j['error']['type'] ?? null]);
     out(502, ['error' => 'ai_error', 'http' => $code]);
 }
-$reply = '';
-foreach ((array)($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $reply .= $blk['text'];
-$reply = trim($reply);
+$inTok = (int)($j['usage']['input_tokens'] ?? 0); $outTok = (int)($j['usage']['output_tokens'] ?? 0);
+if (($hit = tilto_hit($reply, $T)) !== null) {
+    $payload['system'] .= "\n\n# Javítás\nAz előző változatod ezt tartalmazta: „" . $hit . "”. Ez a felhasználó tiltólistáján van. Írd meg a választ újra enélkül, ugyanazzal a tartalommal; ha a „ma”-ra szűkítés volt a gond, a saját mondatai közül válassz.";
+    [$c2, $j2, $r2] = call_ai($cfg, $payload);
+    if ($c2 === 200 && $r2 !== '') { $reply = $r2; $inTok += (int)($j2['usage']['input_tokens'] ?? 0); $outTok += (int)($j2['usage']['output_tokens'] ?? 0); }
+    logline($DATA, $uid, ['who' => 'system', 'text' => 'Tiltólista-találat, újraírva: ' . $hit . (tilto_hit($reply, $T) !== null ? ' (még mindig találat)' : '')]);
+}
+// v6: tiltólista bővítése a megismerésből: <TILTO>egy elem soronként</TILTO>
+if (preg_match_all('/<TILTO>(.*?)<\/TILTO>/su', $reply, $tl)) {
+    foreach ($tl[1] as $blk) foreach (preg_split('/\n+/', trim($blk)) as $ln) { $ln = trim(ltrim(trim($ln), '-•')); if ($ln === '' || in_array($ln, $T['lista'], true)) continue;
+        $T['lista'][] = $ln; if (preg_match('/^[„"](.+?)[”"]/u', $ln, $q) || mb_strlen($ln) <= 30) $T['regex'][] = preg_quote(isset($q[1]) ? $q[1] : $ln, '/'); }
+    wjson($tf, $T); $reply = trim(preg_replace('/<TILTO>.*?<\/TILTO>/su', '', $reply));
+    logline($DATA, $uid, ['who' => 'system', 'text' => 'Tiltólista bővítve']);
+}
 // v5: megismerés részenként
 if (preg_match_all('/<PROFIL_RESZ\s*(\d)>(.*?)<\/PROFIL_RESZ>/s', $reply, $rm, PREG_SET_ORDER)) {
     foreach ($rm as $m) {
@@ -248,7 +260,6 @@ if (preg_match('/<PROFIL>(.*?)<\/PROFIL>/s', $reply, $pm)) {
 }
 
 // --- elszámolás (becslés; az árak a config.json-ban felülírhatók, USD / millió token)
-$inTok = (int)($j['usage']['input_tokens'] ?? 0); $outTok = (int)($j['usage']['output_tokens'] ?? 0);
 $usd = $inTok / 1e6 * (float)($cfg['price_in'] ?? 3) + $outTok / 1e6 * (float)($cfg['price_out'] ?? 15);
 $u['calls']++; wjson($uf, $u);
 $mu['usd'] = round($mu['usd'] + $usd, 5); wjson($mf, $mu);

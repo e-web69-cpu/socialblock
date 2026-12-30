@@ -51,6 +51,10 @@ Blokk:
 ## Saját mondatok (szó szerint)
 - ...
 </PROFIL_RESZ>
+<TILTO>
+egy elem soronként: minden tiltott szó, téma, kérdés és nem működő keretezés, amit mondott; a szavakat idézőjelben, szó szerint (pl. „csak ma” keretezés)
+</TILTO>
+A <TILTO> elemei ezután minden beszélgetésben a rendszerprompt legelején állnak, és a szerver ellenőrzi, hogy a válaszaid ne tartalmazzák őket.
 
 ## 3. rész – Ritmus és napló (kb. 3–5 perc)
 1. Esténként mikortól jelentkezzek, és milyen gyakran? Mikor hagyjalak békén? (Ha jól megy a nap, elég ritkábban.)
