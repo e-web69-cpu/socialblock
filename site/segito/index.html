@@ -156,7 +156,7 @@ function hm(t){ const d = new Date(t||Date.now()); return d.toLocaleTimeString('
 function bubble(role, text, t, cls){
   const d = document.createElement('div');
   d.className = 'm ' + (cls || (role==='user'?'u':'a'));
-  d.textContent = text;
+  if (role === 'assistant' || cls === 'c') { const esc = String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;'); d.innerHTML = esc.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^- /gm,'• '); } else d.textContent = text;
   if (role !== 'sys') { const s = document.createElement('span'); s.className='time'; s.textContent = hm(t); d.appendChild(s) }
   $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
 }
