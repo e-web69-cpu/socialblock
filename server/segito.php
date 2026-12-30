@@ -69,7 +69,7 @@ function prof_win(string $prof): ?string { if (preg_match('/(\d{1,2})[:.](\d{2})
 
 $r = (string)($_GET['r'] ?? '');
 
-if ($r === 'check') out(200, ['ok' => true, 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady, 'has_profile' => is_file("$DATA/profiles/$uid.md")]);
+if ($r === 'check') out(200, ['ok' => true, 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady, 'has_profile' => is_file("$DATA/profiles/$uid.md") && trim((string)file_get_contents("$DATA/profiles/$uid.md")) !== '']);
 
 if ($r === 'log') {
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d'] ?? '')) ? $_GET['d'] : date('Y-m-d');
@@ -93,13 +93,13 @@ if ($r === 'dash') {
     $days = [];
     for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); $days[] = ['d' => $d, 'c' => $D[$d]['c'] ?? null]; }
     $mon = date('Y-m-d', strtotime('monday this week')); $green = 0; $red = 0;
-    foreach ($D as $d => $v) if ($d >= $mon) { if ($v['c'] === 'zold') $green++; if ($v['c'] === 'piros') $red++; }
+    $has = 0; foreach ($D as $d => $v) if ($d >= $mon && !empty($v['c'])) { $has++; if ($v['c'] === 'zold') $green++; if ($v['c'] === 'piros') $red++; }
     $tonight = []; $f = "$DATA/logs/$uid/" . date('Y-m-d') . '.jsonl';
     if (is_file($f)) foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $ln) {
         $j = json_decode($ln, true); if (!$j || ($j['who'] ?? '') !== 'user') continue;
         if (preg_match('/^\s*(10|[0-9])\s*(?:[,.!]|$|\s)/u', (string)$j['text'], $m) && substr((string)$j['t'], 11, 2) >= '12') $tonight[] = ['t' => substr((string)$j['t'], 11, 5), 'v' => (int)$m[1]];
     }
-    out(200, ['days' => $days, 'week' => ['green' => $green, 'red' => $red, 'goal' => prof_goal($prof)], 'tonight' => $tonight, 'win' => prof_win($prof), 'today' => $D[day_key()]['c'] ?? null, 'day_key' => day_key()]);
+    out(200, ['days' => $days, 'week' => ['green' => $green, 'red' => $red, 'goal' => prof_goal($prof), 'has' => $has], 'terv' => $D[date('Y-m-d')]['terv'] ?? null, 'tonight' => $tonight, 'win' => prof_win($prof), 'today' => $D[day_key()]['c'] ?? null, 'day_key' => day_key()]);
 }
 
 if ($r === 'forget') {
@@ -152,14 +152,20 @@ if ($mu['usd'] >= (float)($cfg['monthly_usd_cap'] ?? 10)) out(429, ['error' => '
 $base = is_file("$DATA/base_prompt.md") ? (string)file_get_contents("$DATA/base_prompt.md") : '';
 $base .= is_file("$DATA/modszer.md") ? "\n\n" . (string)file_get_contents("$DATA/modszer.md") : '';
 $pf = "$DATA/profiles/$uid.md";
+$mf2 = "$DATA/profiles/$uid.meta.json";
 $prof = is_file($pf) ? (string)file_get_contents($pf) : '';
-$onboarding = trim($prof) === '';
-if ($onboarding) {
+$meta = rjson($mf2) ?? (trim($prof) !== '' ? ['resz' => 3] : ['resz' => 0]); // régi, kész profil = teljes
+$resz = (int)($meta['resz'] ?? 0);
+$onboarding = $resz < 1;
+if ($resz < 3) {
     $base .= "\n\n" . (is_file("$DATA/beallitas_prompt.md") ? (string)file_get_contents("$DATA/beallitas_prompt.md") : '');
-    $prof = '(Még nincs profil – beállító beszélgetés folyik.)';
-} else {
-    $base .= "\n\n# Profil módosítása\nHa a felhasználó kifejezetten kéri, hogy a profilja (cél, szabály, szín, mondat stb.) változzon, mondd el röviden, mit módosítasz, kérdezd meg, mehet-e, és igen esetén a válaszod VÉGÉRE tedd a teljes, frissített profilt <PROFIL>…</PROFIL> blokkban (ugyanabban a szerkezetben, csak a kért változással; a felhasználó ezt nem látja).";
+    $next = $resz + 1;
+    $base .= "\n\n# Hol tart a megismerés\nKész részek: " . ($resz ? implode(', ', range(1, $resz)) : 'egyik sem') . ". Következő: $next. rész."
+        . ($resz >= 1 ? " Az 1. rész kész, tehát a Segítő már használható: ha a felhasználó segítséget kér, azt add. A következő részt csak nyugodt pillanatban ajánld fel, egy mondatban, legfeljebb naponta egyszer; ha nemet mond, ne erőltesd." : " Most az 1. rész jön.");
 }
+if (trim($prof) === '') $prof = '(Még nincs profil.)';
+$base .= "\n\n# Profil módosítása\nHa a felhasználó kifejezetten kéri, hogy a profilja (cél, szabály, szín, mondat stb.) változzon, mondd el röviden, mit módosítasz, kérdezd meg, mehet-e, és igen esetén a válaszod VÉGÉRE tedd a változást <PROFIL_KIEG>…</PROFIL_KIEG> blokkban, rövid sorokban, a felhasználó szavaival. A szerver a profil végére írja, ez felülírja a korábbit; a felhasználó a blokkot nem látja.";
+$base .= "\n\n# Mai terv\nHa a felhasználó elmondja, mi a mai terve vagy célja (pl. milyen napot szeretne), a válaszod VÉGÉRE tedd: <TERV>a terv a saját szavaival</TERV>. Ha az esti sáv elején még nincs mai terv, egyszer kérdezz rá röviden. A mai tervet napközben horgonyként használd: ha valami eltér tőle, kösd hozzá (pl. mennyi fér még bele a padlóig).";
 $days = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
 $now = date('Y-m-d H:i') . ', ' . $days[(int)date('w')];
 // v2: a felület állapota (futó halasztás) – a szerver is megjegyzi, hogy a Segítő lássa
@@ -175,16 +181,18 @@ if (!empty($st['delay_start'])) {
     $end = $st['delay_start'] + $st['delay_min'] * 60; $left = $end - time();
     $stateTxt = $left > 0
         ? sprintf('Halasztás fut: %s-kor indult, %d perc, %s-kor jár le, még %d:%02d van hátra. A felület visszaszámlál; a lejáratkor magától szól. Addig ne kérdezd a számot, csak ha ő ír.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end), intdiv($left, 60), $left % 60)
-        : sprintf('A legutóbbi halasztás %s-kor indult (%d perc) és %s-kor lejárt.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end));
+        : ($left > -1800 ? sprintf('A legutóbbi halasztás %s-kor indult (%d perc) és %s-kor lejárt.', date('H:i', $st['delay_start']), $st['delay_min'], date('H:i', $end)) : 'Nincs futó halasztás.');
 }
 $Dd = rjson(days_file($DATA, $uid)) ?? []; $dl = [];
-for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); if (isset($Dd[$d])) $dl[] = $d . ' ' . $days[(int)date('w', strtotime($d))] . ': ' . $Dd[$d]['c'] . (($Dd[$d]['note'] ?? '') !== '' ? ' – ' . $Dd[$d]['note'] : ''); }
+for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); if (!empty($Dd[$d]['c'])) $dl[] = $d . ' ' . $days[(int)date('w', strtotime($d))] . ': ' . $Dd[$d]['c'] . (($Dd[$d]['note'] ?? '') !== '' ? ' – ' . $Dd[$d]['note'] : ''); }
+$tv = $Dd[date('Y-m-d')]['terv'] ?? '';
+$base .= "\n\n# Mai terv: " . ($tv !== '' ? $tv : 'még nincs.');
 $base .= "\n\n# Napló (napok színe)\nAz utolsó 14 nap bejegyzései: " . ($dl ? "\n- " . implode("\n- ", $dl) : 'még nincs bejegyzés.') . "\nHa a felhasználó megmondja, milyen volt a nap (zöld / kék / társasági / piros), vagy a megnyert időpont után rákérdezel és válaszol, a válaszod VÉGÉRE tedd: <NAP>zold</NAP> (értékek: zold, kek, tars, piros), opcionálisan rövid megjegyzéssel: <NAP>zold|edzés után haza</NAP>. A felhasználó ezt nem látja; a szerver a " . day_key() . " naphoz írja. Ha a profilban van saját „megnyert nap” időpont, az után egyszer kérdezz rá a nap színére, ha még nincs bejegyezve; ha nincs ilyen időpont, akkor csak az este végén, amikor a felhasználó lezárja a beszélgetést, vagy másnap reggel.";
 $system = $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).\nAz üzenetek elején szögletes zárójelben az elküldés ideje áll.\nA felület állapota: $stateTxt";
 
 $payload = [
     'model' => $model,
-    'max_tokens' => (int)($cfg['max_tokens'] ?? 600) + (str_contains($last, 'mentsd') || $onboarding ? 900 : 0),
+    'max_tokens' => (int)($cfg['max_tokens'] ?? 600) + ($resz < 3 ? 1500 : 0),
     'system' => $system,
     'messages' => array_values($msgs),
 ];
@@ -211,12 +219,29 @@ if ($code !== 200 || !is_array($j)) {
 $reply = '';
 foreach ((array)($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $reply .= $blk['text'];
 $reply = trim($reply);
+// v5: megismerés részenként
+if (preg_match_all('/<PROFIL_RESZ\s*(\d)>(.*?)<\/PROFIL_RESZ>/s', $reply, $rm, PREG_SET_ORDER)) {
+    foreach ($rm as $m) {
+        $n = (int)$m[1]; $txt = trim($m[2]); if ($txt === '' || $n < 1 || $n > 3) continue;
+        if (is_file($pf) && trim((string)file_get_contents($pf)) !== '') @copy($pf, $pf . '.' . date('Ymd-His') . '.bak');
+        if ($n === 1) file_put_contents($pf, $txt . "\n", LOCK_EX); else file_put_contents($pf, "\n" . $txt . "\n", FILE_APPEND | LOCK_EX);
+        $resz = max($resz, $n); wjson($mf2, ['resz' => $resz, 't' => date('c')]);
+        logline($DATA, $uid, ['who' => 'system', 'text' => "Megismerés $n. része mentve"]);
+    }
+    $reply = trim(preg_replace('/<PROFIL_RESZ\s*\d>.*?<\/PROFIL_RESZ>/s', '', $reply));
+}
+if (preg_match('/<TERV>(.*?)<\/TERV>/su', $reply, $tm)) {
+    $df = days_file($DATA, $uid); $D = rjson($df) ?? []; $k = date('Y-m-d');
+    $D[$k] = array_merge($D[$k] ?? [], ['terv' => mb_substr(trim($tm[1]), 0, 300)]); if (!isset($D[$k]['c'])) $D[$k]['c'] = null; wjson($df, $D);
+    logline($DATA, $uid, ['who' => 'system', 'text' => 'Mai terv: ' . trim($tm[1])]);
+}
+$reply = trim(preg_replace('/<TERV>.*?<\/TERV>/su', '', $reply));
 // v3: profil mentése a válaszból (a felhasználó nem látja)
 if (preg_match('/<PROFIL>(.*?)<\/PROFIL>/s', $reply, $pm)) {
     $newProf = trim($pm[1]);
     if (mb_strlen($newProf) > 50) {
         if (is_file($pf)) @copy($pf, $pf . '.' . date('Ymd-His') . '.bak');
-        file_put_contents($pf, $newProf . "\n", LOCK_EX);
+        file_put_contents($pf, $newProf . "\n", LOCK_EX); wjson($mf2, ['resz' => 3, 't' => date('c')]);
         logline($DATA, $uid, ['who' => 'system', 'text' => $onboarding ? 'Profil létrehozva' : 'Profil frissítve']);
     }
     $reply = trim(preg_replace('/<PROFIL>.*?<\/PROFIL>/s', '', $reply));

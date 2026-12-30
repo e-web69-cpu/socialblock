@@ -237,6 +237,7 @@ async function loadDash(){ try{ const {status,j}=await call('?r=dash'); if(statu
 function drawDash(){
   if(!dash) return;
   const w=dash.week, g=w.goal;
+  if(!w.has){ $('wkBig').innerHTML='– <small>még nincs adat</small>'; } else
   $('wkBig').innerHTML = g ? (w.green+'/'+g+' <small>zöld</small>') : (w.green+' <small>zöld nap</small>');
   $('wkBar').style.width = g ? Math.min(100,Math.round(w.green/g*100))+'%' : '0';
   const tn=dash.tonight||[];
@@ -257,7 +258,8 @@ function drawWin(){
   if(dash.win){ const [h,m]=dash.win.split(':').map(Number); const now=new Date(), end=new Date(); end.setHours(h,m,0,0); const diff=Math.round((end-now)/60000);
     t = diff>0 ? '<span><b>'+dash.win+'</b> megnyert nap – még '+Math.floor(diff/60)+' ó '+(diff%60)+' p</span>' : '<span><b>'+dash.win+'</b> után – '+(dash.today?'a nap: <b>'+CN[dash.today]+'</b>':'milyen nap volt?')+'</span>';
   } else t='<span>'+(dash.today?'Ma: <b>'+CN[dash.today]+'</b>':'Ma még nincs bejegyzés')+'</span>';
-  el.innerHTML=t+'<a href="#" id="dayNow" style="font-weight:700;color:var(--blue);text-decoration:none">Napló ›</a>';
+  if(dash.terv) t='<span style="display:block;font-size:12px;color:var(--mut);margin-bottom:2px">Mai terv: '+dash.terv.replace(/</g,'&lt;')+'</span>'+t;
+  el.innerHTML='<div>'+t+'</div><a href="#" id="dayNow" style="font-weight:700;color:var(--blue);text-decoration:none">Napló ›</a>';
   $('dayNow').onclick=e=>{e.preventDefault(); openDay(dash.day_key)};
 }
 function openDay(d){ pickDate=d; $('dayTitle').textContent=new Date(d).toLocaleDateString('hu-HU',{month:'long',day:'numeric',weekday:'long'})+' – milyen nap volt?'; $('daySheet').hidden=false }
