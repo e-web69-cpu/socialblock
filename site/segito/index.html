@@ -33,7 +33,10 @@ header .plus svg{width:16px;height:16px;display:block}
 .m.c{align-self:stretch;background:#fff4f6;border:1px solid #f5c2cc;color:#7a1830}
 .time{font-size:11px;opacity:.6;display:block;margin-top:2px}
 .bottom{background:#fff;border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px;margin-bottom:8px}
+.acts .act[hidden]{display:none!important}
+.acts .stop{background:#10B981;color:#fff;border-color:#10B981}
+.gline{font-size:12px;color:var(--mut);margin-top:2px}
 .acts button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 8px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
 .act{display:flex;flex-direction:column;gap:4px}
 .act small{font-size:12px;color:var(--mut);text-align:center;line-height:1.25}
@@ -118,11 +121,12 @@ form.send button{flex:0 0 auto;width:40px;height:40px;border:0;background:var(--
       <div class="acts">
         <div class="act"><small>Max sóvárgás, azonnali segítség</small><button class="now" data-say="Most innék.">Most innék</button></div>
         <div class="act"><small id="dlbl">Nem most döntök, kivárom</small><button id="delay">Halasztás…</button></div>
+        <div class="act" id="aStop" hidden><small>Itt lezárom az estét</small><button class="stop" id="stopBtn">Megálltam</button></div>
       </div>
       <div class="grid">
         <div class="tile" id="tWeek"><h4>Ezen a héten</h4><div class="big" id="wkBig">–</div><div class="bar"><i id="wkBar"></i></div></div>
         <div class="tile timer" id="tTimer" hidden><h4>Halasztás</h4><div class="big" id="tmBig">–</div><div class="bar"><i id="tmBar"></i></div><div class="lbl"><span id="tmFrom"></span><span id="tmTo"></span></div></div>
-        <div class="tile"><h4>Ma este</h4><div class="big" id="tnBig">–</div><svg id="tnSvg" viewBox="0 0 100 40" preserveAspectRatio="none"></svg></div>
+        <div class="tile"><h4>Ma este</h4><div class="big" id="tnBig">–</div><div class="gline" id="tnG"></div><svg id="tnSvg" viewBox="0 0 100 40" preserveAspectRatio="none"></svg></div>
         <div class="tile wide"><h4>Utolsó 14 nap</h4><div class="strip" id="strip"></div><div class="lbl"><span id="stFrom"></span><span id="stSum"></span><span>ma</span></div></div>
         <div class="tile wide row" id="tWin"></div>
       </div>
@@ -137,7 +141,7 @@ form.send button{flex:0 0 auto;width:40px;height:40px;border:0;background:var(--
 <div class="sheet" id="sheet" hidden>
   <div class="box">
     <h3>Halasztás</h3>
-    <p>Most nem döntesz. Megadod, meddig vársz – a döntés a csúcs utánra kerül. Addig nem kell semmit csinálnod a sóvárgással, csak engedd, hogy ott legyen. Amikor lejár az idő, a Segítő megkérdezi, hányas most, és akkor döntesz újra.</p>
+    <p>Most nem döntesz. Megadod, meddig vársz – a döntés a csúcs utánra kerül. Addig nem kell semmit csinálnod a sóvárgással, csak engedd, hogy ott legyen. Amikor lejár az idő, a Segítő megkérdezi, hányas most, és akkor döntesz újra. (Ehhez az oldalnak nyitva kell lennie; ha bezárod, a lejáratkor írj te.)</p>
     <div class="row"><span>Meddig halasztasz?</span><input type="number" id="dmin" min="1" max="600" inputmode="numeric" placeholder="30"><span>perc</span></div>
     <button class="go" id="dgo">Indítom</button>
     <button class="cancel" id="dcancel">Mégse</button>
@@ -178,11 +182,12 @@ $('enter').onclick = async () => {
   lic = v;
   try {
     const {status, j} = await call('?r=check');
-    if (status === 200 && j.ok) { S.set('sl_lic', lic); S.set('sl_adult','1'); showChat(); if (!j.has_profile && !hist.length) send('Szia, most kezdem.') }
+    if (status === 200 && j.ok) { if(j.fb) S.set('sl_fb',j.fb); S.set('sl_lic', lic); S.set('sl_adult','1'); showChat(); if (!j.has_profile && !hist.length) send('Szia, most kezdem.') }
     else showGate('Ez a kód nem érvényes.');
   } catch(e) { showGate('Nincs kapcsolat. Próbáld újra.') }
 };
 
+function fallback(){ const t=S.get('sl_fb')||'A kapcsolat most akadozik, de itt vagyok. Ha most nehéz: nyomd meg a „Halasztás…” gombot, és add meg, hány percet vársz – utána írj, újra próbálom. Ha nagyon nagy a baj: 116-123.'; bubble('assistant',t,0,null) }
 async function send(text){
   text = text.trim(); if (!text || busy) return;
   busy = true;
@@ -190,15 +195,16 @@ async function send(text){
   const ty = document.createElement('div'); ty.className='typing'; ty.textContent='…'; $('log').appendChild(ty);
   try {
     const msgs = hist.filter(m=>m.role==='user'||m.role==='assistant').slice(-30).map(m=>({role:m.role, content:m.content, t:m.t}));
-    const dm=+(S.get('sl_tmin')||0); const state = (tEnd && dm) ? {delay_start: tEnd - dm*60000, delay_min: dm} : (window._clearDelay ? {clear:true} : {}); window._clearDelay=false;
-    const {status, j} = await call('?r=chat', {method:'POST', body:JSON.stringify({messages:msgs, state})});
+    const dm=+(S.get('sl_tmin')||0); const state = (tEnd && tEnd>Date.now() && dm) ? {delay_start: tEnd - dm*60000, delay_min: dm} : (window._clearDelay ? {clear:true} : {}); window._clearDelay=false;
+    let status=0, j={};
+    for (let k=0;k<2;k++){ try { ({status, j} = await call('?r=chat', {method:'POST', body:JSON.stringify({messages:msgs, state})})); } catch(e){ status=0 } if (status && status!==502 && status!==504 && status!==500) break; await new Promise(r=>setTimeout(r,2000)) }
     ty.remove();
     if (status === 200 && j.reply) { hist.push({role:'assistant', content:j.reply, t:Date.now(), crisis:!!j.crisis}); save(); bubble('assistant', j.reply, 0, j.crisis?'c':null) }
     else if (status === 401) { S.del('sl_lic'); showGate('A kód már nem érvényes.') }
     else if (j.error === 'ai_not_configured') bubble('sys','A Segítő válaszai még nincsenek bekapcsolva. Az üzeneted elmentettük.',0,'s');
     else if (status === 429) bubble('sys','Mára elérted a keretet. Ha most nehéz: 116-123.',0,'s');
-    else bubble('sys','Most nem sikerült választ kapni. Próbáld újra egy perc múlva.',0,'s');
-  } catch(e) { ty.remove(); bubble('sys','Nincs kapcsolat. Próbáld újra.',0,'s') }
+    else fallback();
+  } catch(e) { ty.remove(); fallback() }
   busy = false; loadDash();
 }
 
@@ -209,12 +215,13 @@ document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>send(b.dataset.
 
 // halasztás-stopper
 let tEnd=0, tInt=null;
-function tick(){ const s=Math.max(0,Math.round((tEnd-Date.now())/1000)); $('tleft').textContent='Halasztás: '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); if(!s){ stopT(); send('Lejárt a halasztás ('+(S.get('sl_tmin')||'?')+' perc).') } }
-function stopT(){ clearInterval(tInt); tInt=null; $('timer').style.display='none'; S.del('sl_tend') }
+function tick(){ const s=Math.max(0,Math.round((tEnd-Date.now())/1000)); $('tleft').textContent='Halasztás: '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); if(!s){ const dm0=S.get('sl_tmin'); stopT(); window._clearDelay=true; S.set('sl_tmin',dm0||''); send('Lejárt a halasztás ('+(S.get('sl_tmin')||'?')+' perc).') } }
+function stopT(){ clearInterval(tInt); tInt=null; $('timer').style.display='none'; S.del('sl_tend'); S.del('sl_tstart'); tEnd=0 }
 function startT(end){ tEnd=end; S.set('sl_tend',String(end)); $('timer').style.display='flex'; tick(); tInt=setInterval(tick,1000) }
 $('delay').onclick = () => { if (tInt) { $('tstop').click(); return; } $('sheet').hidden=false; $('dmin').value=''; setTimeout(()=>$('dmin').focus(),50) };
 $('dcancel').onclick = () => { $('sheet').hidden=true };
-$('dgo').onclick = () => { const m=Math.round(+$('dmin').value); if(!(m>=1&&m<=600)){ $('dmin').focus(); return } $('sheet').hidden=true; S.set('sl_tmin',String(m)); startT(Date.now()+m*60000); send('Halasztást indítottam, '+m+' perc.') };
+$('dgo').onclick = () => { const m=Math.round(+$('dmin').value); if(!(m>=1&&m<=600)){ $('dmin').focus(); return } $('sheet').hidden=true; S.set('sl_tmin',String(m)); S.set('sl_tstart',String(Date.now())); startT(Date.now()+m*60000); send('Halasztást indítottam, '+m+' perc.') };
+$('stopBtn').onclick = async () => { const last=[...hist].reverse().find(m=>m.role==='user'); const T=!!(last&&/TESZT/i.test(last.content)); try{ await call('?r=day',{method:'POST',body:JSON.stringify({stop:true,teszt:T})}) }catch(e){} $('aStop').hidden=true; send((T?'TESZT: ':'')+'Megálltam.') };
 $('tstop').onclick = () => { stopT(); tEnd=0; window._clearDelay=true; send('Leállítottam a halasztást.') };
 const savedT = +(S.get('sl_tend')||0); if (savedT > Date.now()) startT(savedT);
 
@@ -233,7 +240,7 @@ $('menu').onclick = async e => {
 // --- v4: dashboard
 const CN={zold:'zöld',kek:'kék',tars:'🥂',piros:'piros'};
 let dash=null, pickDate=null;
-async function loadDash(){ try{ const {status,j}=await call('?r=dash'); if(status===200){ dash=j; drawDash() } }catch(e){} }
+async function loadDash(){ try{ const {status,j}=await call('?r=dash'); if(status===200){ dash=j; if(j.fb) S.set('sl_fb',j.fb); drawDash() } }catch(e){} }
 function drawDash(){
   if(!dash) return;
   const w=dash.week, g=w.goal;
@@ -246,6 +253,8 @@ function drawDash(){
     const col= last>=7?'#E0435E':'#2D65F8'; const lp=pts.split(' ').pop().split(',');
     $('tnSvg').innerHTML='<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="'+lp[0]+'" cy="'+lp[1]+'" r="3" fill="'+col+'"/>';
   } else { $('tnBig').innerHTML='– <small>még nincs szám</small>'; $('tnSvg').innerHTML=''; }
+  const L=dash.limits; $('tnG').textContent = (dash.g>0||L) ? ('eddig ~'+(dash.g||0)+' g'+(L&&L.padlo_g?' / padló '+Math.round(L.padlo_g)+' g':'')) : '';
+  $('aStop').hidden = !((dash.allapot==='padlo_felett'||dash.allapot==='piros_kozel') && !dash.megallt);
   const st=$('strip'); st.innerHTML=''; const cnt={zold:0,kek:0,tars:0,piros:0};
   dash.days.forEach((d,i)=>{ const b=document.createElement('button'); b.className=(d.c||'')+(i==13?' ma':''); b.title=d.d+(d.c?' – '+CN[d.c]:''); if(d.c) cnt[d.c]++; b.onclick=()=>openDay(d.d); st.appendChild(b) });
   $('stFrom').textContent=new Date(dash.days[0].d).toLocaleDateString('hu-HU',{month:'short',day:'numeric'});
@@ -268,7 +277,7 @@ $('daySheet').querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{ $('da
 function drawTimer(){
   const on=!!tInt; $('tWeek').hidden=on; $('tTimer').hidden=!on;
   $('delay').textContent=on?'Leállítás':'Halasztás…'; $('dlbl').textContent=on?'Fut a halasztás':'Nem most döntök, kivárom';
-  if(on){ const dm=+(S.get('sl_tmin')||1), start=tEnd-dm*60000, left=Math.max(0,tEnd-Date.now()), s=Math.round(left/1000);
+  if(on){ const dm=+(S.get('sl_tmin')||1), start=+(S.get('sl_tstart')||0)||(tEnd-dm*60000), left=Math.max(0,tEnd-Date.now()), s=Math.round(left/1000);
     $('tmBig').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
     $('tmBar').style.width=Math.round((Date.now()-start)/(dm*600))+'%';
     $('tmFrom').textContent=new Date(start).toLocaleTimeString('hu-HU',{hour:'2-digit',minute:'2-digit'}); $('tmTo').textContent=new Date(tEnd).toLocaleTimeString('hu-HU',{hour:'2-digit',minute:'2-digit'}) }

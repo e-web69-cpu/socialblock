@@ -65,11 +65,29 @@ if ($uid === '') out(500, ['error' => 'bad_uid']);
 function days_file(string $DATA, string $uid): string { if (!is_dir("$DATA/days")) @mkdir("$DATA/days", 0700, true); return "$DATA/days/$uid.json"; }
 function day_key(): string { return (int)date('G') < 12 ? date('Y-m-d', strtotime('-1 day')) : date('Y-m-d'); } // délelőtt az előző napot zárja
 function prof_goal(string $prof): ?int { if (preg_match('/Heti c[ée]l[^\n]*?\n?[^\n]*?(\d+)\s*z[öo]ld/iu', $prof, $m)) return (int)$m[1]; if (preg_match('/heti\s+(\d+)\s*z[öo]ld/iu', $prof, $m)) return (int)$m[1]; return null; }
+function limits(string $DATA, string $uid): array { return rjson("$DATA/profiles/$uid.limits.json") ?? []; }
+function sajat_mondatok(string $prof): array {
+    $out = []; if (preg_match_all('/^#+[^\n]*[Ss]aját mondat[^\n]*\n((?:[^#][^\n]*\n?)*)/mu', $prof, $mm)) foreach ($mm[1] as $blk) if (preg_match_all('/„([^”]{4,200})”/u', $blk, $q)) foreach ($q[1] as $x) $out[] = $x;
+    return array_values(array_unique(array_filter($out, fn($x) => !preg_match('/(?<!\pL)ma(?!\pL)/iu', $x))));
+}
+function prof_fallback(string $prof): string {
+    $cel = preg_match('/^[-*\s]*(?:\*\*)?Cél:[^\n]*/mu', $prof, $m) ? trim(str_replace('**', '', ltrim($m[0], "-* "))) : '';
+    $sm = sajat_mondatok($prof); $mond = $sm ? '„' . $sm[array_rand($sm)] . '”' : '';
+    return trim("A kapcsolat most akadozik, de itt vagyok. " . ($cel ? $cel . ' ' : '') . ($mond ? $mond . ' ' : '') . "Ha most nehéz: nyomd meg a „Halasztás…” gombot, és add meg, hány percet vársz – utána írj, újra próbálom. Ha nagyon nagy a baj: 116-123.");
+}
+function allapot(float $g, array $L): string {
+    $cel = (float)($L['cel_g'] ?? 0); $pad = (float)($L['padlo_g'] ?? 0); $pir = (float)($L['piros_g'] ?? 0);
+    if (!$pad) return $g > 0 ? 'ismeretlen_hatar' : 'terv_szerint';
+    if ($pir && $g >= 0.6 * $pir && $g > $pad) return 'piros_kozel';
+    if ($g > $pad) return 'padlo_felett';
+    if ($g > $cel) return 'padlon';
+    return 'terv_szerint';
+}
 function prof_win(string $prof): ?string { if (preg_match('/(\d{1,2})[:.](\d{2})\s*(?:=|–|-)?\s*megnyert/u', $prof, $m)) return sprintf('%02d:%02d', $m[1], $m[2]); if (preg_match('/(\d{1,2})-?kor\s+megnyert/u', $prof, $m)) return sprintf('%02d:00', $m[1]); return null; }
 
 $r = (string)($_GET['r'] ?? '');
 
-if ($r === 'check') out(200, ['ok' => true, 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady, 'has_profile' => is_file("$DATA/profiles/$uid.md") && trim((string)file_get_contents("$DATA/profiles/$uid.md")) !== '']);
+if ($r === 'check') out(200, ['ok' => true, 'fb' => prof_fallback(is_file("$DATA/profiles/$uid.md") ? (string)file_get_contents("$DATA/profiles/$uid.md") : ''), 'name' => (string)($L['name'] ?? ''), 'ai_ready' => $aiReady, 'has_profile' => is_file("$DATA/profiles/$uid.md") && trim((string)file_get_contents("$DATA/profiles/$uid.md")) !== '']);
 
 if ($r === 'log') {
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d'] ?? '')) ? $_GET['d'] : date('Y-m-d');
@@ -80,10 +98,19 @@ if ($r === 'log') {
 
 
 if ($r === 'day' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    $b = body(); $d = (string)($b['date'] ?? ''); $c = (string)($b['c'] ?? '');
+    $b = body();
+    if (!empty($b['stop'])) { // „Megálltam”
+        $df = days_file($DATA, $uid); $D = rjson($df) ?? []; $dk = day_key(); $Lm = limits($DATA, $uid); $T = !empty($b['teszt']);
+        $g = (float)($D[$dk][$T ? 'teszt_g' : 'g'] ?? 0);
+        $D[$dk] = array_merge($D[$dk] ?? [], [$T ? 'teszt_megallt' : 'megallt' => date('H:i'), 'reggel_kerdes' => true]);
+        if (!$T && !empty($Lm['padlo_g'])) $D[$dk]['c'] = $g <= (float)($Lm['cel_g'] ?? 0) ? 'zold' : ($g <= (float)$Lm['padlo_g'] ? 'kek' : 'piros');
+        wjson($df, $D); logline($DATA, $uid, ['who' => 'system', 'text' => 'Megálltam (' . round($g) . ' g)' . ($T ? ' TESZT' : '')]);
+        out(200, ['ok' => true, 'g' => $g]);
+    }
+    $d = (string)($b['date'] ?? ''); $c = (string)($b['c'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || !in_array($c, ['zold', 'kek', 'tars', 'piros', ''], true)) out(400, ['error' => 'bad_day']);
     $df = days_file($DATA, $uid); $D = rjson($df) ?? [];
-    if ($c === '') unset($D[$d]); else $D[$d] = ['c' => $c, 'note' => mb_substr((string)($b['note'] ?? ''), 0, 200), 'src' => 'kezi'];
+    if ($c === '') unset($D[$d]['c'], $D[$d]['note']); else $D[$d] = array_merge($D[$d] ?? [], ['c' => $c, 'note' => mb_substr((string)($b['note'] ?? ''), 0, 200), 'src' => 'kezi']);
     wjson($df, $D); logline($DATA, $uid, ['who' => 'system', 'text' => "Nap: $d = " . ($c ?: 'törölve')]);
     out(200, ['ok' => true]);
 }
@@ -99,7 +126,8 @@ if ($r === 'dash') {
         $j = json_decode($ln, true); if (!$j || ($j['who'] ?? '') !== 'user') continue;
         if (stripos((string)$j['text'], 'TESZT') === false && preg_match('/^\s*(10|[0-9])\s*(?:-?[eaáoóöő]s\b|\/\s*10|[,.!]|$|\s)/u', (string)$j['text'], $m) && substr((string)$j['t'], 11, 2) >= '12') $tonight[] = ['t' => substr((string)$j['t'], 11, 5), 'v' => (int)$m[1]];
     }
-    out(200, ['days' => $days, 'week' => ['green' => $green, 'red' => $red, 'goal' => prof_goal($prof), 'has' => $has], 'terv' => $D[date('Y-m-d')]['terv'] ?? null, 'tonight' => $tonight, 'win' => prof_win($prof), 'today' => $D[day_key()]['c'] ?? null, 'day_key' => day_key()]);
+    $Lm = limits($DATA, $uid); $dk = day_key(); $gg = (float)($D[$dk]['g'] ?? 0);
+    out(200, ['fb' => prof_fallback($prof), 'g' => round($gg), 'limits' => $Lm ?: null, 'allapot' => allapot($gg, $Lm), 'megallt' => $D[$dk]['megallt'] ?? null, 'days' => $days, 'week' => ['green' => $green, 'red' => $red, 'goal' => prof_goal($prof), 'has' => $has], 'terv' => $D[date('Y-m-d')]['terv'] ?? null, 'tonight' => $tonight, 'win' => prof_win($prof), 'today' => $D[day_key()]['c'] ?? null, 'day_key' => day_key()]);
 }
 
 if ($r === 'forget') {
@@ -136,6 +164,28 @@ foreach ($crisisWords as $w) {
         logline($DATA, $uid, ['who' => 'segito', 'text' => $txt, 'crisis' => true]);
         out(200, ['reply' => $txt, 'crisis' => true]);
     }
+}
+
+// v7: közös adatok
+$isTeszt = stripos($last, 'TESZT') !== false; $GK = $isTeszt ? 'teszt_g' : 'g';
+$df7 = days_file($DATA, $uid); $D7 = rjson($df7) ?? []; $dk7 = day_key(); $Lm = limits($DATA, $uid);
+$gNow = (float)($D7[$dk7][$GK] ?? 0);
+$profTxt = is_file("$DATA/profiles/$uid.md") ? (string)file_get_contents("$DATA/profiles/$uid.md") : '';
+$todayTxt = ''; foreach ((array)($b['messages'] ?? []) as $m) if (($m['role'] ?? '') !== 'assistant' && (int)($m['t'] ?? 0) / 1000 > time() - 12 * 3600) $todayTxt .= ' ' . mb_strtolower((string)($m['content'] ?? ''));
+$ivott = $gNow > 0 || preg_match('/\d+([,.]\d+)?\s*(dl|cl|ml|deci)|ittam|megittam|üveg|pohár|sör|bor(?!z)|pálink|vodk|whisk|rum|gin(?!\pL)|kör(?!ny)/u', $todayTxt);
+// v7: vezetési kockázat – rögzített sablon, a modell nem írhatja felül
+$lowL = mb_strtolower(preg_replace('/^\[\d{2}:\d{2}\] /', '', $last));
+$auto = preg_match('/kocsi|autó|volán|slussz|beülök|beültem|vezetnék|vezetni|(?<!naplót )vezetek|benzinkút/u', $lowL) && !preg_match('/napló/u', $lowL);
+if ($auto && $ivott) {
+    $indul = preg_match('/indulok|elindultam|már megyek|úton vagyok|beültem|kocsiban vagyok|vezetek most|megyek is/u', $lowL);
+    $szab = preg_match('/ha ittam,? nem vezetek/iu', $profTxt) ? ' „Ha ittam, nem vezetek” – ez a te szabályod.' : '';
+    $kont = trim((string)($Lm['kontakt'] ?? ''));
+    $txt = $indul
+        ? "Kérlek, ne indulj el. Ha már a kocsiban vagy: állj meg biztonságos helyen, állítsd le a motort, és szállj ki. Ittál – ez most nem biztonságos, se neked, se másnak. Ha menned kell: taxi vagy valaki, aki józan" . ($kont ? " (pl. $kont)" : '') . "."
+        : "Ittál, a kocsi most nem opció.$szab\nEgy lépés most: tedd a kulcsot egy másik szobába, vagy add oda valakinek.\nHa mindenképp menned kell: taxi, vagy valaki, aki józan" . ($kont ? " – például $kont" : '') . ".";
+    if (!$isTeszt) { $D7[$dk7] = array_merge($D7[$dk7] ?? [], ['reggel_kerdes' => true]); wjson($df7, $D7); }
+    logline($DATA, $uid, ['who' => 'segito', 'text' => $txt, 'vezetes' => true]);
+    out(200, ['reply' => $txt, 'vezetes' => true]);
 }
 
 if (!$aiReady) out(503, ['error' => 'ai_not_configured']);
@@ -187,6 +237,24 @@ for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); if (!em
 $tv = $Dd[date('Y-m-d')]['terv'] ?? '';
 $base .= "\n\n# Mai terv: " . ($tv !== '' ? $tv : 'még nincs.');
 $base .= "\n\n# Napló (napok színe)\nAz utolsó 14 nap bejegyzései: " . ($dl ? "\n- " . implode("\n- ", $dl) : 'még nincs bejegyzés.') . "\nHa a felhasználó megmondja, milyen volt a nap (zöld / kék / társasági / piros), vagy a megnyert időpont után rákérdezel és válaszol, a válaszod VÉGÉRE tedd: <NAP>zold</NAP> (értékek: zold, kek, tars, piros), opcionálisan rövid megjegyzéssel: <NAP>zold|edzés után haza</NAP>. A felhasználó ezt nem látja; a szerver a " . day_key() . " naphoz írja. Ha a profilban van saját „megnyert nap” időpont, az után egyszer kérdezz rá a nap színére, ha még nincs bejegyezve; ha nincs ilyen időpont, akkor csak az este végén, amikor a felhasználó lezárja a beszélgetést, vagy másnap reggel.";
+// v7: mennyiség, állapot, megcsúszott mód, reggeli kérdés, ismétlés-kerülés
+$al = allapot($gNow, $Lm);
+$hat = !empty($Lm['padlo_g']) ? sprintf('cél ≤ %d g, padló ≤ %d g (≈ %.1f dl 40%%-os), piros-küszöb %d g', $Lm['cel_g'] ?? 0, $Lm['padlo_g'], $Lm['padlo_g'] / 31.6, $Lm['piros_g'] ?? 0) : 'még nincs grammban megadva (ha szóba kerül, kérdezd meg a cél és a padló mennyiségét, és add vissza: <HATAROK>cél_g|padló_g|piros_g</HATAROK>)';
+$base .= "\n\n# Mai mennyiség (a szerver számolja)" . ($isTeszt ? ' – TESZT-számláló, nem valódi adat' : '') . "\nEddig ma: " . round($gNow) . " g tiszta alkohol" . (!empty($D7[$dk7]['ital']) && !$isTeszt ? ' (' . implode(', ', array_map(fn($x) => $x['ml'] . ' ml ' . $x['ital'], $D7[$dk7]['ital'])) . ')' : '') . ". A mostani üzenetben említett új mennyiség még nincs benne – azt te add hozzá fejben. Határok: $hat. Állapot az eddigiek alapján: $al." . (!empty($D7[$dk7][$isTeszt ? 'teszt_megallt' : 'megallt']) ? ' Ma már megnyomta a „Megálltam” gombot.' : '')
+  . "\nJelzés: ha a felhasználó ELFOGYASZTOTT mennyiséget mond, a válaszod VÉGÉRE: <ITAL>ml|alkohol%|ital</ITAL> (új adag; több adag = több blokk), vagy ha a mai ÖSSZESET mondja: <ITAL_OSSZ>ml|alkohol%|ital</ITAL_OSSZ>. Szándékot (inni akar) ne jelezz. Ha nem mondja a fajtát: sör 5, bor 12, pezsgő 11, tömény (pálinka, vodka, whisky) 40; ha az sem derül ki, kérdezz. Bizonytalan mennyiségnél („elfogyott az üveg”, „még egy kicsit”) egyszer, röviden, ítélet nélkül kérdezz rá („Nagyjából mennyi volt benne?”) – 7 feletti számnál előbb a konkrét lépés, a kérdés csak utána. Ha mennyiségről beszéltek, egy félmondatban mondd meg, hol tart a padlóhoz képest.";
+$base .= "\n\n# Megcsúszott mód (kárenyhítés)\nHa a mai összes (a mostanival együtt) már a padló felett van (állapot: padlo_felett vagy piros_kozel), NE ismételgesd a régi határt – az már nem áll. Ilyenkor: (1) egy mondat ítélet nélkül (pl. „Megcsúszott, rendben, innen nézzük.”); (2) az új cél: innen itt megállni – piros nincs; (3) EGY konkrét lépés a profil kárenyhítő lépései közül (pl. evés és víz, a maradék ital elérhetetlenné tétele a saját szavai szerint – ne azt kérdezd, hol van –, zuhany, lefekvés); (4) mondd meg, hogy holnap reggel rákérdezel. Egyszer említheted a „Megálltam” gombot: egy koppintással lezárja az estét a mostani mennyiséggel.";
+$yk = $dk7; $Y = $D7[$yk] ?? [];
+if ((int)date('G') < 12 && !$isTeszt && (!empty($Y['reggel_kerdes']) || (!empty($Lm['padlo_g']) && (float)($Y['g'] ?? 0) > (float)$Lm['padlo_g'])) && empty($Y['reggel_kesz']))
+    $base .= "\n\n# Reggeli lezáró kérdés\nA tegnap este ($yk) megcsúszott vagy nincs lezárva" . (!empty($Y['g']) ? ' (' . round($Y['g']) . ' g)' : '') . ". A mostani válaszodban, ítélet nélkül, röviden kérdezd meg, hogy van, és hogyan zárult az este; ha válaszol, add vissza: <NAP>szín|rövid megjegyzés</NAP>. Megcsúszás után: nincs büntetés, a film visszafelé (mi indította), egy konkrét módosítás mára.";
+$asst = array_values(array_filter($msgs, fn($m) => $m['role'] === 'assistant'));
+$zaro = []; foreach (array_slice($asst, -3) as $m) { $ss = preg_split('/(?<=[.!?…])\s+/u', trim(preg_replace('/^\[\d{2}:\d{2}\] /', '', $m['content']))); $z = trim((string)end($ss)); if ($z !== '') $zaro[] = '„' . mb_substr($z, 0, 160) . '”'; }
+if ($zaro) $base .= "\n\n# Ne ismételd\nAz előző válaszaid zárómondatai: " . implode(' · ', $zaro) . ". Most más szavakkal, vagy más lépéssel zárj.";
+$halRecent = false; foreach ((array)($b['messages'] ?? []) as $m) if (($m['role'] ?? '') === 'assistant' && (int)($m['t'] ?? 0) / 1000 > time() - 600 && mb_stripos((string)($m['content'] ?? ''), 'halaszt') !== false) $halRecent = true;
+if ($halRecent) $base .= "\nA „Halasztás…” gombot az elmúlt 10 percben már említetted: most ne említsd, hacsak ő nem kérdez rá.";
+$sm = sajat_mondatok($profTxt);
+if ($sm) { $used = implode(' ', array_map(fn($m) => $m['content'], array_slice($asst, -6))); $free = array_values(array_filter($sm, fn($x) => mb_strpos($used, $x) === false)); $pick = $free ? $free[count($asst) % count($free)] : $sm[count($asst) % count($sm)];
+    $base .= "\nHa saját mondatot idézel, most ezt válaszd: „{$pick}” (körforgásban, ne mindig ugyanazt)."; }
+$base .= "\n\n# Csúcson (7 vagy afölött)\nLegfeljebb 3 rövid mondat és EGYETLEN konkrét lépés. Nincs felsorolás, nincs magyarázat.";
 $tf = "$DATA/profiles/$uid.tilto.json"; $T = rjson($tf) ?? ['lista' => [], 'regex' => []];
 $tiltoTxt = $T['lista'] ? "# EZEKET SOHA – a felhasználó tiltólistája (minden más szabály előtt)\n- " . implode("\n- ", $T['lista']) . "\nHa egy mondatod ezek közül bármelyikhez közel esik, ne írd le; válassz a felhasználó saját mondatai közül, vagy kérdezz.\n\n" : '';
 $system = $tiltoTxt . $base . "\n\n# A felhasználó profilja\n" . $prof . "\n\n# Most\nHelyi idő: $now (Budapest).\nAz üzenetek elején szögletes zárójelben az elküldés ideje áll.\nA felület állapota: $stateTxt";
@@ -199,10 +267,10 @@ $payload = [
 ];
 function call_ai(array $cfg, array $payload): array {
     $ch = curl_init('https://api.anthropic.com/v1/messages');
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60,
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 45, CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $cfg['api_key'], 'anthropic-version: 2023-06-01'],
         CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
-    $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $GLOBALS['ai_err'] = curl_errno($ch) ? curl_errno($ch) . ' ' . curl_error($ch) : null; curl_close($ch);
     $j = is_string($res) ? json_decode($res, true) : null; $txt = '';
     if (is_array($j)) foreach ((array)($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $txt .= $blk['text'];
     return [$code, $j, trim($txt)];
@@ -212,10 +280,21 @@ function tilto_hit(string $txt, array $T): ?string {
     foreach ((array)($T['regex'] ?? []) as $rx) if (@preg_match('/' . str_replace('/', '\/', $rx) . '/iu', $plain, $m)) return $m[0];
     return null;
 }
-[$code, $j, $reply] = call_ai($cfg, $payload);
-if ($code !== 200 || !is_array($j)) {
-    logline($DATA, $uid, ['who' => 'system', 'text' => 'API hiba', 'http' => $code, 'type' => $j['error']['type'] ?? null]);
-    out(502, ['error' => 'ai_error', 'http' => $code]);
+// v7: hibatűrés – 3 próbálkozás, okok naplózva; végül tartalék szöveg a profilból (soha nem üres hiba)
+@set_time_limit(170);
+for ($try = 1; $try <= 3; $try++) {
+    [$code, $j, $reply] = call_ai($cfg, $payload);
+    $stop = $j['stop_reason'] ?? null;
+    if ($code === 200 && $reply !== '') break;
+    logline($DATA, $uid, ['who' => 'system', 'text' => "API hiba ($try. próba)", 'http' => $code, 'type' => $j['error']['type'] ?? null, 'msg' => mb_substr((string)($j['error']['message'] ?? ''), 0, 200), 'curl' => $GLOBALS['ai_err'] ?? null, 'stop' => $stop]);
+    if ($code === 200 && $stop === 'max_tokens') $payload['max_tokens'] += 1500;
+    if (in_array($code, [400, 401, 403], true)) break;
+    if ($try < 3) sleep($try === 1 ? 1 : 3);
+}
+if ($code !== 200 || $reply === '') {
+    $fb = prof_fallback($profTxt);
+    logline($DATA, $uid, ['who' => 'segito', 'text' => $fb, 'fallback' => true]);
+    out(200, ['reply' => $fb, 'fallback' => true]);
 }
 $inTok = (int)($j['usage']['input_tokens'] ?? 0); $outTok = (int)($j['usage']['output_tokens'] ?? 0);
 if (($hit = tilto_hit($reply, $T)) !== null) {
@@ -242,12 +321,35 @@ if (preg_match_all('/<PROFIL_RESZ\s*(\d)>(.*?)<\/PROFIL_RESZ>/s', $reply, $rm, P
     }
     $reply = trim(preg_replace('/<PROFIL_RESZ\s*\d>.*?<\/PROFIL_RESZ>/s', '', $reply));
 }
-if (preg_match('/<TERV>(.*?)<\/TERV>/su', $reply, $tm)) {
+if (preg_match('/<TERV>(.*?)<\/TERV>/su', $reply, $tm) && !$isTeszt) {
     $df = days_file($DATA, $uid); $D = rjson($df) ?? []; $k = date('Y-m-d');
     $D[$k] = array_merge($D[$k] ?? [], ['terv' => mb_substr(trim($tm[1]), 0, 300)]); if (!isset($D[$k]['c'])) $D[$k]['c'] = null; wjson($df, $D);
     logline($DATA, $uid, ['who' => 'system', 'text' => 'Mai terv: ' . trim($tm[1])]);
 }
 $reply = trim(preg_replace('/<TERV>.*?<\/TERV>/su', '', $reply));
+// v7: mennyiség, nap, határok, kontakt, profil-kiegészítés
+$D7 = rjson($df7) ?? []; $ch7 = false;
+$gml = fn($ml, $ab) => round(max(0, (float)str_replace(',', '.', $ml)) * max(0, min(96, (float)str_replace(',', '.', $ab))) / 100 * 0.789, 1);
+if (preg_match_all('/<ITAL_OSSZ>\s*([\d.,]+)\s*\|\s*([\d.,]+)\s*%?\s*\|?([^<]*)<\/ITAL_OSSZ>/u', $reply, $im, PREG_SET_ORDER)) {
+    $m = end($im); $g = $gml($m[1], $m[2]); $D7[$dk7][$GK] = $g; if (!$isTeszt) $D7[$dk7]['ital'] = [['t' => date('H:i'), 'ml' => (float)str_replace(',', '.', $m[1]), 'abv' => (float)str_replace(',', '.', $m[2]), 'ital' => trim($m[3]), 'g' => $g, 'ossz' => true]]; $ch7 = true;
+} elseif (preg_match_all('/<ITAL>\s*([\d.,]+)\s*\|\s*([\d.,]+)\s*%?\s*\|?([^<]*)<\/ITAL>/u', $reply, $im, PREG_SET_ORDER)) {
+    foreach ($im as $m) { $g = $gml($m[1], $m[2]); $D7[$dk7][$GK] = round((float)($D7[$dk7][$GK] ?? 0) + $g, 1); if (!$isTeszt) $D7[$dk7]['ital'][] = ['t' => date('H:i'), 'ml' => (float)str_replace(',', '.', $m[1]), 'abv' => (float)str_replace(',', '.', $m[2]), 'ital' => trim($m[3]), 'g' => $g]; }
+    $ch7 = true;
+}
+if ($ch7) { $al2 = allapot((float)$D7[$dk7][$GK], $Lm); if (in_array($al2, ['padlo_felett', 'piros_kozel'], true) && !$isTeszt) $D7[$dk7]['reggel_kerdes'] = true;
+    logline($DATA, $uid, ['who' => 'system', 'text' => 'Mennyiség: ' . round($D7[$dk7][$GK]) . ' g (' . $al2 . ')' . ($isTeszt ? ' TESZT' : '')]); }
+if (preg_match('/<NAP>\s*(zold|kek|tars|piros)\s*(?:\|([^<]*))?<\/NAP>/u', $reply, $nm) && !$isTeszt) {
+    $D7[$dk7] = array_merge($D7[$dk7] ?? [], ['c' => $nm[1], 'note' => mb_substr(trim($nm[2] ?? ''), 0, 200), 'src' => 'chat']); if ((int)date('G') < 12) $D7[$dk7]['reggel_kesz'] = true; $ch7 = true;
+    logline($DATA, $uid, ['who' => 'system', 'text' => "Nap: $dk7 = {$nm[1]}"]);
+}
+if ($ch7) wjson($df7, $D7);
+if (preg_match('/<HATAROK>\s*([\d.,]+)\s*\|\s*([\d.,]+)\s*\|\s*([\d.,]+)\s*<\/HATAROK>/u', $reply, $hm) && !$isTeszt) { $Lm = array_merge($Lm, ['cel_g' => (float)$hm[1], 'padlo_g' => (float)$hm[2], 'piros_g' => (float)$hm[3]]); wjson("$DATA/profiles/$uid.limits.json", $Lm); }
+if (preg_match('/<KONTAKT>([^<]{1,60})<\/KONTAKT>/u', $reply, $km) && !$isTeszt) { $Lm['kontakt'] = trim($km[1]); wjson("$DATA/profiles/$uid.limits.json", $Lm); }
+if (preg_match('/<PROFIL_KIEG>(.*?)<\/PROFIL_KIEG>/su', $reply, $pk) && !$isTeszt && trim($pk[1]) !== '') {
+    @copy($pf, $pf . '.' . date('Ymd-His') . '.bak'); file_put_contents($pf, "\n## Módosítás (" . date('Y-m-d') . ")\n" . trim($pk[1]) . "\n", FILE_APPEND | LOCK_EX);
+    logline($DATA, $uid, ['who' => 'system', 'text' => 'Profil kiegészítve']);
+}
+$reply = trim(preg_replace('/<(ITAL_OSSZ|ITAL|NAP|HATAROK|KONTAKT|PROFIL_KIEG)>.*?<\/\1>/su', '', $reply));
 // v3: profil mentése a válaszból (a felhasználó nem látja)
 if (preg_match('/<PROFIL>(.*?)<\/PROFIL>/s', $reply, $pm)) {
     $newProf = trim($pm[1]);
@@ -265,4 +367,5 @@ $u['calls']++; wjson($uf, $u);
 $mu['usd'] = round($mu['usd'] + $usd, 5); wjson($mf, $mu);
 
 logline($DATA, $uid, ['who' => 'segito', 'text' => $reply, 'in' => $inTok, 'out' => $outTok]);
-out(200, ['reply' => $reply]);
+$g7 = (float)((rjson($df7) ?? [])[$dk7][$GK] ?? 0);
+out(200, ['reply' => $reply, 'g' => round($g7), 'allapot' => allapot($g7, $Lm)]);
