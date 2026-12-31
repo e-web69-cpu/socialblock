@@ -1,0 +1,41 @@
+name: App screenshots
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build debug APK"]
+    types: [completed]
+jobs:
+  shots:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: APK az apk ágról
+        run: git fetch origin apk && git show origin/apk:SociaLock-latest.apk > app.apk
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulátor + képernyőképek
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -timezone Europe/Budapest
+          script: |
+            adb shell settings put system system_locales hu-HU || true
+            adb shell "setprop persist.sys.locale hu-HU; setprop ctl.restart zygote" || true
+            sleep 25
+            adb install -r app.apk
+            python3 tools/screens/shoot.py shots
+      - name: Képek a screens ágra
+        run: |
+          mkdir -p /tmp/pub && cp shots/*.png /tmp/pub/ && cd /tmp/pub
+          git init -q -b screens && git config user.name github-actions && git config user.email actions@github.com
+          git add . && git commit -q -m "screens ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" screens
