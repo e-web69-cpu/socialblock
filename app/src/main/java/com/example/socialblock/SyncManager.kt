@@ -159,6 +159,9 @@ object SyncManager {
         val sites = JSONArray()
         ScheduleManager.getEffectiveSites(ctx).forEach { sites.put(it) }
         o.put("sites", sites)
+        // v1.17: szabályok (a Windows-modul és a böngésző a frissítésük után használja)
+        val rules = JSONArray(); Rules.all(ctx).forEach { rules.put(Rules.toSyncJson(it)) }
+        o.put("rules", rules)
         return o.toString()
     }
 

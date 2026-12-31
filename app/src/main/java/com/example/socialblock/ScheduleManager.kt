@@ -107,7 +107,7 @@ object ScheduleManager {
             .distinct().sorted()
 
     /** Ismert appok weboldalai: ha az appot tiltod, a hozzá tartozó oldal is tiltott lesz a többi eszközön. */
-    private val APP_SITES = mapOf(
+    val APP_SITES = mapOf(
         "com.facebook.katana" to listOf("facebook.com", "fb.com"),
         "com.facebook.orca" to listOf("messenger.com"),
         "com.instagram.android" to listOf("instagram.com"),
@@ -230,14 +230,14 @@ object ScheduleManager {
         isSimpleBlockingEnabled(ctx) && isNowWithinSchedule(ctx)
 
     /** Az idősáv csak tiltási időn kívül módosítható (feloldás alatt sem). */
-    fun canEditSchedule(ctx: Context): Boolean = !isBlockingActiveNow(ctx)
+    fun canEditSchedule(ctx: Context): Boolean = !isBlockingActiveNow(ctx) || isTemporarilyUnlocked(ctx)
 
     /** A segítő csak tiltási időn kívül módosítható. */
     fun canEditHelper(ctx: Context): Boolean = !isBlockingActiveNow(ctx)
 
     /** Kapcsoló kikapcsolása, app kivétele: tiltási időn kívül, vagy egy végigvitt feloldás alatt. */
     fun canLoosenProtection(ctx: Context): Boolean =
-        !isBlockingActiveNow(ctx) || isTemporarilyUnlocked(ctx)
+        (!isBlockingActiveNow(ctx) || isTemporarilyUnlocked(ctx)) && !Rules.anyActive(ctx)
 
     // ---- Heti korlát (csak a sikeres feloldások számítanak) ----
 

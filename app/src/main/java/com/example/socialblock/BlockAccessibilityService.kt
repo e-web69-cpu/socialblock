@@ -26,18 +26,12 @@ class BlockAccessibilityService : AccessibilityService() {
             return
         }
 
-        // A SocialBlock saját magát soha nem blokkolja.
-        val targets = ScheduleManager.getBlockedPackages(this) - packageName
-        // v1.13: telefon, segélyhívás, banki és térképes appok soha nem tilthatók.
-        if (pkg !in targets || NeverBlock.isProtected(this, pkg)) {
-            lastBlockedPackage = null
-            return
-        }
-
-        if (!ScheduleManager.isNowWithinSchedule(this)) {
-            lastBlockedPackage = null
-            return
-        }
+        // A SocialBlock saját magát soha nem blokkolja; telefon, segélyhívás, bank, térkép soha nem tiltható.
+        if (pkg == packageName || NeverBlock.isProtected(this, pkg)) { lastBlockedPackage = null; return }
+        // v1.17: alap idősáv + applista, VAGY bármelyik rá vonatkozó szabály most aktív
+        val base = pkg in ScheduleManager.getBlockedPackages(this) && ScheduleManager.isNowWithinSchedule(this)
+        val rule = if (base) null else Rules.blockingRule(this, pkg)
+        if (!base && rule == null) { lastBlockedPackage = null; return }
 
         // Sikeres feloldás után az ideiglenes szünet alatt nem blokkolunk.
         if (ScheduleManager.isTemporarilyUnlocked(this)) {
@@ -51,6 +45,7 @@ class BlockAccessibilityService : AccessibilityService() {
         val intent = Intent(this, BlockOverlayActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             putExtra(BlockOverlayActivity.EXTRA_BLOCKED_PACKAGE, pkg)
+            if (rule != null) putExtra(BlockOverlayActivity.EXTRA_RULE_ID, rule.id)
         }
         startActivity(intent)
     }

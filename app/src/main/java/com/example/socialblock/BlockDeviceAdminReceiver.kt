@@ -19,7 +19,7 @@ class BlockDeviceAdminReceiver : DeviceAdminReceiver() {
      *  így a számítógép azonnal felenged. Tiltási időben nem, különben ez lenne a kiskapu (ott a 24 órás életjel dönt). */
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
-        if (ScheduleManager.isBlockingActiveNow(context)) return
+        if (ScheduleManager.isBlockingActiveNow(context) || Rules.anyActive(context)) return
         val pending = goAsync()
         val app = context.applicationContext
         Thread {

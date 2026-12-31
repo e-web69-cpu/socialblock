@@ -149,6 +149,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.buttonSaveSchedule.setOnClickListener { saveSchedule() }
+        binding.buttonRules.setOnClickListener { startActivity(Intent(this, RulesActivity::class.java)) }
         loadExistingSchedule()
 
         setupHelperCard()
@@ -164,6 +165,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshRulesSummary()
         checkPlayUpdate()
         refreshPermissionState()
         refreshLockState()
@@ -187,6 +189,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Idősáv, segítő és fejléc állapotának frissítése az aktuális tiltás szerint. */
+    private fun refreshRulesSummary() {
+        val all = Rules.all(this)
+        binding.textRulesSummary.text = if (all.isEmpty()) getString(R.string.rules_summary_none)
+            else getString(R.string.rules_summary, all.size, all.count { Rules.isActive(this, it) })
+    }
+
     private fun refreshLockState() {
         refreshScheduleLock()
         ScheduleManager.refreshHelper(this)

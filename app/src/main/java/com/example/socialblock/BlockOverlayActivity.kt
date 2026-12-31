@@ -19,6 +19,7 @@ class BlockOverlayActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_BLOCKED_PACKAGE = "blocked_package"
+        const val EXTRA_RULE_ID = "rule_id"
     }
 
     private lateinit var binding: ActivityBlockOverlayBinding
@@ -78,7 +79,10 @@ class BlockOverlayActivity : AppCompatActivity() {
         } catch (e: Exception) {
             binding.imageBlockedApp.visibility = View.GONE
         }
-        binding.textBlockedApp.text = getString(R.string.blocked_message, article(label), label, currentWindowText())
+        val rule = intent.getStringExtra(EXTRA_RULE_ID)?.let { id -> Rules.all(this).firstOrNull { it.id == id } }
+        binding.textBlockedApp.text = if (rule != null)
+            "${article(label)} $label most tiltva van.\nSzabály: ${rule.name} · ${rule.describe()}"
+        else getString(R.string.blocked_message, article(label), label, currentWindowText())
     }
 
     override fun onResume() {
