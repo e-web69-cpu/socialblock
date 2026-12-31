@@ -75,7 +75,7 @@
         <string name="pin2_wrong">Helytelen PIN.</string>
         <string name="pin2_confirmed">Nehezitett PIN teljesitve.</string>
         <string name="hidden_pin2_label">Ideiglenes kod:</string>
-    <string name="rules_title">3. Szabályok</string>
+    <string name="rules_title">Szabályok – appokra külön</string>
     <string name="rules_open">Szabályok kezelése</string>
     <string name="rules_summary_none">Külön tiltás appokra: idősávok, páros/páratlan órák vagy ciklus (pl. 45 perc tiltás, 15 szabad). Ingyenes.</string>
     <string name="rules_summary">%1$d szabály · most tilt: %2$d</string>

@@ -124,7 +124,7 @@ class RulesActivity : AppCompatActivity() {
         val dayRow = LinearLayout(this)
         Rules.DAY_ORDER.forEach { d ->
             dayRow.addView(CheckBox(this).apply { text = Rules.DAY_SHORT[d]; isChecked = d in days; isEnabled = !active
-                setOnCheckedChangeListener { _, c -> if (c) days.add(d) else days.remove(d) } }, LinearLayout.LayoutParams(0, -2, 1f))
+                setOnCheckedChangeListener { _, c -> if (c) days.add(d) else days.remove(d) } }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(2) })
         }
         box.addView(HorizontalScrollView(this).apply { addView(dayRow) })
 
